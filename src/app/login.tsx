@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { FormField } from '@/components/form-field';
+import { LoginField } from '@/components/login-field';
 import { Text } from '@/components/text';
 import { supabase } from '@/lib/supabase';
 import { colors, spacing } from '@/theme';
@@ -30,7 +30,7 @@ export default function LoginScreen() {
       <View style={styles.content}>
         <Text variant="title">Fashion Archive</Text>
         <View style={styles.form}>
-          <FormField
+          <LoginField
             label="EMAIL"
             value={email}
             onChangeText={setEmail}
@@ -38,7 +38,7 @@ export default function LoginScreen() {
             autoComplete="email"
             keyboardType="email-address"
           />
-          <FormField
+          <LoginField
             label="PASSWORD"
             value={password}
             onChangeText={setPassword}

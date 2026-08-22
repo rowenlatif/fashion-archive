@@ -7,7 +7,7 @@ import { Icon } from '@/components/icon';
 import { ItemCard } from '@/components/item-card';
 import { Text } from '@/components/text';
 import { useItems } from '@/data/items';
-import { colors, spacing } from '@/theme';
+import { spacing } from '@/theme';
 
 export type ItemPickerProps = {
   selectedIds: string[];
@@ -42,10 +42,12 @@ export function ItemPicker({ selectedIds, onToggle, onAddNew }: ItemPickerProps)
           </Pressable>
         ))}
         <Pressable style={styles.addNew} onPress={onAddNew}>
-          <Icon name="plus" size={20} />
-          <Text variant="mono" style={styles.addNewLabel}>
-            Add New
-          </Text>
+          <GlassSurface shadow="none" radius={spacing.xs} style={styles.addNewGlass} contentStyle={styles.addNewFill}>
+            <Icon name="plus" size={20} />
+            <Text variant="mono" style={styles.addNewLabel}>
+              Add New
+            </Text>
+          </GlassSurface>
         </Pressable>
       </ScrollView>
     </GlassSurface>
@@ -68,13 +70,15 @@ const styles = StyleSheet.create({
   addNew: {
     width: 80,
     height: 80,
+  },
+  addNewGlass: {
+    flex: 1,
+  },
+  addNewFill: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-    backgroundColor: colors.background.white,
-    borderWidth: 0.5,
-    borderColor: colors.stroke.gray200,
-    borderRadius: spacing.xs,
   },
   addNewLabel: {
     textAlign: 'center',

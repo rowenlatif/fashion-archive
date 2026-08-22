@@ -5,15 +5,17 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionSheet } from '@/components/action-sheet';
+import { AnimatedChevron } from '@/components/animated-chevron';
 import { Button } from '@/components/button';
-import { Chip } from '@/components/chip';
 import { DatePickerSheet } from '@/components/date-picker-sheet';
+import { ExpandableChipField } from '@/components/expandable-chip-field';
 import { FormField } from '@/components/form-field';
+import { GlassSurface } from '@/components/glass-surface';
 import { Icon } from '@/components/icon';
 import { ItemPicker } from '@/components/item-picker';
 import { Text } from '@/components/text';
+import { EVENT_TYPES } from '@/data/event-types';
 import { useCreateOutfit } from '@/data/outfits';
-import { useEventTypeTags } from '@/data/tags';
 import { useImagePicker } from '@/hooks/use-image-picker';
 import { colors, spacing } from '@/theme';
 
@@ -35,7 +37,6 @@ function formatDisplayDate(date: Date): string {
 export default function LogOutfitScreen() {
   const router = useRouter();
   const { pickFromLibrary, takePhoto } = useImagePicker();
-  const { data: tags = [] } = useEventTypeTags();
   const createOutfit = useCreateOutfit();
 
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -46,10 +47,8 @@ export default function LogOutfitScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const [photoSheetVisible, setPhotoSheetVisible] = useState(false);
-  const [eventSheetVisible, setEventSheetVisible] = useState(false);
   const [dateSheetVisible, setDateSheetVisible] = useState(false);
 
-  const selectedTag = tags.find((t) => t.id === tagId);
   const canSave = Boolean(photoUri && tagId && title.trim());
 
   const toggleItem = (id: string) => {
@@ -84,60 +83,58 @@ export default function LogOutfitScreen() {
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <Pressable style={styles.previewWrap} onPress={() => setPhotoSheetVisible(true)}>
-          {photoUri ? (
-            <Image source={{ uri: photoUri }} style={styles.preview} contentFit="cover" />
-          ) : (
-            <View style={styles.previewPlaceholder}>
-              <Icon name="plus" size={20} />
-              <Text variant="caption" color="black">
-                Add Outfit Photo
-              </Text>
-            </View>
-          )}
+          <GlassSurface shadow="none" radius={spacing.sm} style={styles.previewGlass} contentStyle={styles.previewFill}>
+            {photoUri ? (
+              <Image source={{ uri: photoUri }} style={styles.preview} contentFit="cover" />
+            ) : (
+              <View style={styles.previewPlaceholder}>
+                <Icon name="plus" size={20} />
+                <Text variant="satoshiBody" color="black">
+                  Add Outfit Photo
+                </Text>
+              </View>
+            )}
+          </GlassSurface>
         </Pressable>
 
         <ItemPicker
           selectedIds={selectedItemIds}
           onToggle={toggleItem}
-          onAddNew={() => router.push('/catalog-item')}
+          onAddNew={() => router.push('/catalog-item-modal')}
+        />
+
+        <ExpandableChipField
+          label="EVENT TYPE"
+          icon="time"
+          options={EVENT_TYPES.map((tag) => ({ value: tag.id, label: tag.label }))}
+          value={tagId}
+          onChange={setTagId}
         />
 
         <View style={styles.field}>
           <View style={styles.fieldRow}>
-            <Text variant="caption" color="gray">
-              EVENT TYPE
-            </Text>
-            <View style={styles.fieldControl}>
-              {selectedTag && (
-                <View style={styles.selectedChipWrap}>
-                  <Chip label={selectedTag.label} selected />
-                  <Pressable onPress={() => setTagId(null)} hitSlop={spacing.sm}>
-                    <Icon name="close" size={8} color="gray" />
-                  </Pressable>
-                </View>
-              )}
-              <Pressable onPress={() => setEventSheetVisible(true)} hitSlop={spacing.sm}>
-                <Icon name="chevron" color="gray" />
-              </Pressable>
+            <View style={styles.labelRow}>
+              <Icon name="calendar" size={12} color="gray" />
+              <Text variant="caption" color="gray">
+                DATE
+              </Text>
             </View>
-          </View>
-        </View>
-
-        <View style={styles.field}>
-          <View style={styles.fieldRow}>
-            <Text variant="caption" color="gray">
-              DATE
-            </Text>
             <View style={styles.fieldControl}>
               <Text variant="mono">{formatDisplayDate(date)}</Text>
               <Pressable onPress={() => setDateSheetVisible(true)} hitSlop={spacing.sm}>
-                <Icon name="chevron" color="gray" />
+                <AnimatedChevron expanded={dateSheetVisible} color="gray" />
               </Pressable>
             </View>
           </View>
         </View>
 
-        <FormField label="TITLE" value={title} onChangeText={setTitle} placeholder="Name this outfit" />
+        <FormField
+          label="TITLE"
+          icon="edit"
+          value={title}
+          onChangeText={setTitle}
+          placeholder="Name this outfit"
+        />
 
         {error && (
           <Text variant="caption" color="gray">
@@ -160,7 +157,7 @@ export default function LogOutfitScreen() {
             const result = await pickFromLibrary();
             if (result) setPhotoUri(result.uri);
           }}>
-          <Text variant="body">Photo Library</Text>
+          <Text variant="satoshiBody">Photo Library</Text>
         </Pressable>
         <Pressable
           style={styles.sheetOption}
@@ -169,24 +166,8 @@ export default function LogOutfitScreen() {
             const result = await takePhoto();
             if (result) setPhotoUri(result.uri);
           }}>
-          <Text variant="body">Take Photo</Text>
+          <Text variant="satoshiBody">Take Photo</Text>
         </Pressable>
-      </ActionSheet>
-
-      <ActionSheet visible={eventSheetVisible} onClose={() => setEventSheetVisible(false)} title="EVENT TYPE">
-        <View style={styles.sheetChipRow}>
-          {tags.map((tag) => (
-            <Chip
-              key={tag.id}
-              label={tag.label}
-              selected={tagId === tag.id}
-              onPress={() => {
-                setTagId(tag.id);
-                setEventSheetVisible(false);
-              }}
-            />
-          ))}
-        </View>
       </ActionSheet>
 
       <DatePickerSheet
@@ -224,9 +205,12 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: 160,
     height: 200,
-    backgroundColor: colors.stroke.gray100,
-    borderRadius: spacing.sm,
-    overflow: 'hidden',
+  },
+  previewGlass: {
+    flex: 1,
+  },
+  previewFill: {
+    flex: 1,
   },
   previewPlaceholder: {
     flex: 1,
@@ -245,25 +229,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 24,
   },
   fieldControl: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
   },
-  selectedChipWrap: {
+  labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   sheetOption: {
     alignItems: 'center',
     paddingVertical: spacing.md,
-  },
-  sheetChipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: spacing.sm,
   },
 });

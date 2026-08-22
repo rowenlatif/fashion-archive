@@ -4,11 +4,14 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ActionSheet } from '@/components/action-sheet';
 import { Button } from '@/components/button';
-import { Chip } from '@/components/chip';
+import { ExpandableChipField } from '@/components/expandable-chip-field';
 import { FormField } from '@/components/form-field';
+import { GlassSurface } from '@/components/glass-surface';
 import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
+import { ITEM_COLORS } from '@/data/color-swatches';
 import { useCreateItem } from '@/data/items';
 import { useImagePicker } from '@/hooks/use-image-picker';
 import { colors, spacing } from '@/theme';
@@ -25,14 +28,18 @@ export default function CatalogItemScreen() {
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<ItemCategory | null>(null);
-  const [color, setColor] = useState('');
+  const [color, setColor] = useState<string | null>(null);
   const [imageKind, setImageKind] = useState<ImageSourceKind | null>(null);
   const [imageUri, setImageUri] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  const [photoSheetVisible, setPhotoSheetVisible] = useState(false);
+
   const previewUri = imageUri.trim();
+  const canSave = Boolean(title.trim() && category && color && imageKind && previewUri);
 
   const onPickLibrary = async () => {
+    setPhotoSheetVisible(false);
     const result = await pickFromLibrary();
     if (!result) return;
     setImageKind('upload');
@@ -40,23 +47,26 @@ export default function CatalogItemScreen() {
   };
 
   const onTakePhoto = async () => {
+    setPhotoSheetVisible(false);
     const result = await takePhoto();
     if (!result) return;
     setImageKind('camera');
     setImageUri(result.uri);
   };
 
+  const onPasteLink = () => {
+    setPhotoSheetVisible(false);
+    setImageKind('link');
+  };
+
   const onSave = async () => {
+    if (!canSave || !category || !color || !imageKind) return;
     setError(null);
-    if (!title.trim() || !category || !color.trim() || !imageKind || !previewUri) {
-      setError('Title, category, color, and an image are all required.');
-      return;
-    }
     try {
       await createItem.mutateAsync({
         title: title.trim(),
         category,
-        color: color.trim(),
+        color,
         image: { kind: imageKind, uri: previewUri },
       });
       router.back();
@@ -75,25 +85,24 @@ export default function CatalogItemScreen() {
         <View style={styles.headerSpacer} />
       </View>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.previewWrap}>
-          {previewUri ? (
-            <Image source={{ uri: previewUri }} style={styles.preview} contentFit="contain" />
-          ) : null}
-        </View>
-        <View style={styles.imageSources}>
-          <Pressable style={styles.imageSourceOption} onPress={onPickLibrary}>
-            <Text variant="caption">Photo Library</Text>
-          </Pressable>
-          <Pressable style={styles.imageSourceOption} onPress={onTakePhoto}>
-            <Text variant="caption">Take Photo</Text>
-          </Pressable>
-          <Pressable style={styles.imageSourceOption} onPress={() => setImageKind('link')}>
-            <Text variant="caption">Paste a Link</Text>
-          </Pressable>
-        </View>
+        <Pressable style={styles.previewWrap} onPress={() => setPhotoSheetVisible(true)}>
+          <GlassSurface shadow="none" radius={spacing.sm} style={styles.previewGlass} contentStyle={styles.previewFill}>
+            {previewUri ? (
+              <Image source={{ uri: previewUri }} style={styles.preview} contentFit="contain" />
+            ) : (
+              <View style={styles.previewPlaceholder}>
+                <Icon name="plus" size={20} />
+                <Text variant="satoshiBody" color="black">
+                  Add Image
+                </Text>
+              </View>
+            )}
+          </GlassSurface>
+        </Pressable>
         {imageKind === 'link' && (
           <FormField
             label="IMAGE URL"
+            icon="link"
             value={imageUri}
             onChangeText={setImageUri}
             autoCapitalize="none"
@@ -102,24 +111,23 @@ export default function CatalogItemScreen() {
           />
         )}
 
-        <FormField label="TITLE" value={title} onChangeText={setTitle} />
-        <FormField label="COLOR" value={color} onChangeText={setColor} />
+        <FormField label="TITLE" icon="edit" value={title} onChangeText={setTitle} placeholder="Name this item" />
 
-        <View style={styles.field}>
-          <Text variant="caption" color="gray">
-            CATEGORY
-          </Text>
-          <View style={styles.chipRow}>
-            {ITEM_CATEGORIES.map((c) => (
-              <Chip
-                key={c}
-                label={categoryLabel(c)}
-                selected={category === c}
-                onPress={() => setCategory(c)}
-              />
-            ))}
-          </View>
-        </View>
+        <ExpandableChipField
+          label="COLOR"
+          icon="grid"
+          options={ITEM_COLORS.map((c) => ({ value: c.label, label: c.label, dot: c.dot }))}
+          value={color}
+          onChange={setColor}
+        />
+
+        <ExpandableChipField
+          label="CATEGORY"
+          icon="category"
+          options={ITEM_CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c) }))}
+          value={category}
+          onChange={setCategory}
+        />
 
         {error && (
           <Text variant="caption" color="gray">
@@ -130,9 +138,21 @@ export default function CatalogItemScreen() {
         <Button
           label={createItem.isPending ? 'Saving…' : 'Save Item'}
           onPress={onSave}
-          disabled={createItem.isPending}
+          disabled={!canSave || createItem.isPending}
         />
       </ScrollView>
+
+      <ActionSheet visible={photoSheetVisible} onClose={() => setPhotoSheetVisible(false)} title="ADD IMAGE">
+        <Pressable style={styles.sheetOption} onPress={onPickLibrary}>
+          <Text variant="satoshiBody">Photo Library</Text>
+        </Pressable>
+        <Pressable style={styles.sheetOption} onPress={onTakePhoto}>
+          <Text variant="satoshiBody">Take Photo</Text>
+        </Pressable>
+        <Pressable style={styles.sheetOption} onPress={onPasteLink}>
+          <Text variant="satoshiBody">Paste a Link</Text>
+        </Pressable>
+      </ActionSheet>
     </SafeAreaView>
   );
 }
@@ -156,35 +176,31 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.xxl,
     paddingBottom: spacing.xxxl,
-    gap: spacing.xl,
+    gap: spacing.xxl,
   },
   previewWrap: {
     alignSelf: 'center',
     width: 160,
     height: 160,
-    backgroundColor: colors.stroke.gray100,
-    borderRadius: spacing.sm,
-    overflow: 'hidden',
+  },
+  previewGlass: {
+    flex: 1,
+  },
+  previewFill: {
+    flex: 1,
+  },
+  previewPlaceholder: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
   },
   preview: {
     width: '100%',
     height: '100%',
   },
-  imageSources: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  imageSourceOption: {
-    flex: 1,
+  sheetOption: {
     alignItems: 'center',
-    paddingVertical: spacing.sm,
-  },
-  field: {
-    gap: spacing.sm,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
+    paddingVertical: spacing.md,
   },
 });

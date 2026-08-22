@@ -85,6 +85,7 @@ const tintByColor = {
   black: colors.icons.black,
   gray: colors.text.gray,
   disabled: colors.icons.disabled,
+  white: colors.text.white,
 } as const;
 
 export type IconColor = keyof typeof tintByColor;

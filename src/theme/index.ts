@@ -61,6 +61,15 @@ export const typography = {
     fontWeight: '400',
     letterSpacing: 0,
   },
+  // Same size/leading as instrumentBody, but Satoshi instead of the serif —
+  // for form inputs that want body-sized text without the editorial serif.
+  satoshiBody: {
+    fontFamily: 'Satoshi-Regular',
+    fontSize: 16,
+    lineHeight: 20.8,
+    fontWeight: '400',
+    letterSpacing: 0,
+  },
   ibmBody: {
     fontFamily: 'Satoshi-Regular',
     fontSize: 12,
