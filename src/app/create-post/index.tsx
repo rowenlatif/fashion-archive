@@ -93,6 +93,7 @@ export default function CreatePostScreen() {
       tags: tagInput.trim() ? [...draft.tags, tagInput] : draft.tags,
       showItems: draft.showItems,
       showPrices: draft.showPrices,
+      allowRemix: draft.allowRemix,
       visibility: draft.visibility,
       poll: poll ? { ...poll, options: poll.options.filter((o) => o.trim()) } : null,
     };
@@ -257,6 +258,7 @@ export default function CreatePostScreen() {
         {/* 2 · Show items and poll */}
         <View style={styles.section}>
           <ToggleRow icon="hanger" label="Show items" value={draft.showItems} onChange={draft.setShowItems} />
+          <ToggleRow icon="remix" label="Allow remix" value={draft.allowRemix} onChange={draft.setAllowRemix} />
           <ToggleRow
             icon="feed"
             label="Poll"

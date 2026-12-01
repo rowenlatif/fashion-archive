@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/icon';
@@ -11,39 +11,42 @@ import { postLabel, type Post, type PostOutfit } from '@/data/posts';
 import { colors, spacing } from '@/theme';
 import type { ClothingItem } from '@/types/domain';
 
-// Figma "POSTING": outfit heights and the gaps between them, by outfit count.
-const SINGLE_HEIGHT = 512;
-const SINGLE_WITH_ITEMS_HEIGHT = 363;
-const HEIGHT_BY_COUNT: Record<number, number> = { 2: 363, 3: 306, 4: 241 };
-const MANY_HEIGHT = 241;
-const GAP_BY_COUNT: Record<number, number> = { 2: 42 };
-const DEFAULT_GAP = 23;
+// Figma "POSTING": every outfit is shown at the single-outfit size (taller
+// without the pieces row), each at its own proportions; when they don't all
+// fit, the row scrolls sideways.
+const OUTFIT_HEIGHT = 512;
+const OUTFIT_WITH_ITEMS_HEIGHT = 363;
+const PAIR_GAP = 42;
+const ROW_GAP = 23;
 // Until an image loads, assume a full-body photo's proportions.
 const FALLBACK_ASPECT = 0.27;
 const ITEM_HEIGHT = 72;
 const ITEM_GAP = 23;
-const RAIL_RIGHT = spacing.md;
+// Keeps the poll sticker clear of the action rail.
+const STICKER_INSET = 96;
+// The action rail's own column, so scrolling outfits never pass under it.
+const RAIL_WIDTH = 48;
 const FLIP_MS = 420;
 
 type PostCardProps = {
   post: Post;
   username: string;
   isOwner: boolean;
-  onBack: () => void;
-  onMore: () => void;
   onVote: (optionId: string) => void;
   voting: boolean;
   onPressTag: (tag: string) => void;
 };
 
-// One post as it appears in the vertical feed (Figma "POSTING"): a serif
-// title with back and more, the outfit(s) shown whole, optionally the pieces,
-// an action rail on the right, then the author, caption and poll.
-export function PostCard({ post, username, isOwner, onBack, onMore, onVote, voting, onPressTag }: PostCardProps) {
+// One post in the vertical feed (Figma "POSTING"): a serif title, the
+// outfit(s) shown whole with the poll as a sticker over them, optionally the
+// pieces, an action rail, then the author and caption. Back and "…" live in
+// the feed's sticky header.
+export function PostCard({ post, username, isOwner, onVote, voting, onPressTag }: PostCardProps) {
+  const { width } = useWindowDimensions();
   const count = post.outfits.length;
-  const height =
-    count === 1 ? (post.showItems ? SINGLE_WITH_ITEMS_HEIGHT : SINGLE_HEIGHT) : (HEIGHT_BY_COUNT[count] ?? MANY_HEIGHT);
-  const gap = GAP_BY_COUNT[count] ?? DEFAULT_GAP;
+  const height = post.showItems ? OUTFIT_WITH_ITEMS_HEIGHT : OUTFIT_HEIGHT;
+  const gap = count === 2 ? PAIR_GAP : ROW_GAP;
+  const stickerWidth = width - STICKER_INSET * 2;
   const title = count === 1 ? post.outfits[0].outfit.title || postLabel(post) : postLabel(post);
 
   // Every piece across the post's outfits, once each.
@@ -51,32 +54,45 @@ export function PostCard({ post, username, isOwner, onBack, onMore, onVote, voti
   for (const { outfit } of post.outfits) {
     for (const item of outfit.items) if (!pieces.some((p) => p.id === item.id)) pieces.push(item);
   }
+  const extraTags = post.hashtags.filter((t) => !post.caption.toLowerCase().includes(`#${t}`));
 
   return (
     <View style={styles.card}>
       <View style={styles.titleRow}>
-        <Pressable onPress={onBack} hitSlop={spacing.sm} style={styles.titleSide} accessibilityLabel="Back">
-          <Icon name="chevron" rotation={90} />
-        </Pressable>
-        <View style={styles.titleCenter} pointerEvents="none">
-          <Text variant="title" numberOfLines={1}>
-            {title}
-          </Text>
-        </View>
-        <Pressable onPress={onMore} hitSlop={spacing.sm} style={[styles.titleSide, styles.titleRight]} accessibilityLabel="More">
-          <Icon name="more" />
-        </Pressable>
+        <Text variant="title" numberOfLines={1}>
+          {title}
+        </Text>
       </View>
 
-      <View style={styles.media}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[styles.outfitRow, { gap }]}>
-          {post.outfits.map((po) => (
-            <OutfitImage key={po.outfit.id} postOutfit={po} height={height} />
-          ))}
-        </ScrollView>
+      <View>
+        <View style={styles.stage}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.outfitScroll}
+            contentContainerStyle={[styles.outfitRow, { gap }]}>
+            {post.outfits.map((po) => (
+              <OutfitImage key={po.outfit.id} postOutfit={po} height={height} />
+            ))}
+          </ScrollView>
+
+          {post.poll && (
+            <View
+              style={[styles.stickerWrap, { left: (width - RAIL_WIDTH - stickerWidth) / 2, width: stickerWidth }]}
+              pointerEvents="box-none">
+              <PostPoll poll={post.poll} isOwner={isOwner} voting={voting} onVote={onVote} />
+            </View>
+          )}
+
+          {/* Actions — not wired up yet (likes, comments, sharing come later). */}
+          <View style={styles.rail}>
+            <RailAction icon="heart" count="0" />
+            <RailAction icon="comment" count="0" />
+            <RailAction icon="share" />
+            {post.allowRemix && <RailAction icon="remix" />}
+            <RailAction icon="bookmark" />
+          </View>
+        </View>
 
         {post.showItems && pieces.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.itemRow}>
@@ -85,15 +101,6 @@ export function PostCard({ post, username, isOwner, onBack, onMore, onVote, voti
             ))}
           </ScrollView>
         )}
-
-        {/* Actions — not wired up yet (likes, comments, sharing come later). */}
-        <View style={styles.rail} pointerEvents="box-none">
-          <RailAction icon="heart" label="0" />
-          <RailAction icon="comment" label="0" />
-          <RailAction icon="share" label="Share" />
-          <RailAction icon="remix" label="Remix" />
-          <RailAction icon="bookmark" label="Save" />
-        </View>
       </View>
 
       <View style={styles.meta}>
@@ -102,15 +109,11 @@ export function PostCard({ post, username, isOwner, onBack, onMore, onVote, voti
           <Text variant="label">{isOwner ? username : 'archive'}</Text>
         </View>
         {post.caption ? <PostCaption caption={post.caption} onPressTag={onPressTag} /> : null}
-        {post.hashtags.length > 0 && (
-          <Text variant="mono" color="gray">
-            {post.hashtags
-              .filter((t) => !post.caption.toLowerCase().includes(`#${t}`))
-              .map((t) => `#${t}`)
-              .join('  ')}
+        {extraTags.length > 0 && (
+          <Text variant="label" color="gray">
+            {extraTags.map((t) => `#${t}`).join('  ')}
           </Text>
         )}
-        {post.poll && <PostPoll poll={post.poll} isOwner={isOwner} voting={voting} onVote={onVote} />}
       </View>
     </View>
   );
@@ -176,49 +179,40 @@ function ItemImage({ item }: { item: ClothingItem }) {
   );
 }
 
-function RailAction({ icon, label }: { icon: IconName; label: string }) {
+// Like and comments show their counts; the rest are icon-only.
+function RailAction({ icon, count }: { icon: IconName; count?: string }) {
   return (
     <View style={styles.railAction}>
       <Icon name={icon} size={18} />
-      <Text variant="mono">{label}</Text>
+      {count !== undefined && <Text variant="mono">{count}</Text>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    gap: spacing.lg,
+    gap: spacing.xl,
   },
   titleRow: {
-    flexDirection: 'row',
     alignItems: 'center',
     minHeight: 32,
-    paddingHorizontal: spacing.md,
-  },
-  titleSide: {
-    width: 38,
-    height: 24,
-    justifyContent: 'center',
-    zIndex: 1,
-  },
-  titleRight: {
-    marginLeft: 'auto',
-    alignItems: 'flex-end',
-  },
-  titleCenter: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
     paddingHorizontal: 56,
   },
-  media: {
-    gap: spacing.sm,
-  },
   // Centered when the outfits fit; scrolls sideways when they don't.
+  stage: {
+    flexDirection: 'row',
+  },
+  outfitScroll: {
+    flex: 1,
+  },
   outfitRow: {
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
+  },
+  stickerWrap: {
+    position: 'absolute',
+    bottom: spacing.lg,
   },
   itemRow: {
     flexGrow: 1,
@@ -226,6 +220,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: ITEM_GAP,
     paddingHorizontal: spacing.md,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.sm,
   },
   face: {
     ...StyleSheet.absoluteFill,
@@ -238,7 +234,7 @@ const styles = StyleSheet.create({
   flip: {
     position: 'absolute',
     left: '50%',
-    bottom: spacing.sm,
+    top: spacing.sm,
     transform: [{ translateX: -24 }],
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
@@ -248,12 +244,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.button.white90,
   },
   rail: {
-    position: 'absolute',
-    right: RAIL_RIGHT,
-    top: 0,
-    bottom: 0,
+    width: RAIL_WIDTH,
+    paddingRight: spacing.md,
+    alignItems: 'flex-end',
     justifyContent: 'center',
-    gap: spacing.sm,
+    gap: spacing.xl,
   },
   railAction: {
     alignItems: 'center',

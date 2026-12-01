@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } fro
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionSheet, runAfterSheetCloses } from '@/components/action-sheet';
+import { BottomBlur } from '@/components/bottom-blur';
 import { FlowHeader } from '@/components/flow-header';
 import { Icon } from '@/components/icon';
 import { PostCard } from '@/components/post-card';
@@ -15,8 +16,14 @@ import { errorMessage } from '@/lib/error-message';
 import { colors, spacing } from '@/theme';
 
 // The post feed, opened from a tile: starts at the tapped post and scrolls up
-// and down through every post (Figma "POSTING"). "…" on a post you own offers
-// Edit and Delete.
+// and down through every post (Figma "POSTING"). Back and "…" stay pinned at
+// the top; "…" acts on the post currently in view (Edit / Delete if yours).
+const HEADER_TOP = spacing.md;
+const POST_GAP = 96;
+const BOTTOM_SPACE = spacing.xxl;
+// How far below the top a post must reach to count as "in view".
+const VISIBLE_OFFSET = 200;
+
 export default function PostFeedScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -28,9 +35,22 @@ export default function PostFeedScreen() {
   const deletePost = useDeletePost();
   const [menuFor, setMenuFor] = useState<Post | null>(null);
 
-  // Jump to the tapped post once it has been laid out.
+  // Jump to the tapped post once it has been laid out, then track which post
+  // is in view (for "…").
   const scrollRef = useRef<ScrollView>(null);
   const jumped = useRef(false);
+  const postTops = useRef<Record<string, number>>({});
+  const [visibleId, setVisibleId] = useState<string | undefined>(id);
+
+  const onScroll = (y: number) => {
+    // The last post whose top is above a point a little below the header.
+    let current = posts[0]?.id;
+    for (const post of posts) {
+      const top = postTops.current[post.id];
+      if (top !== undefined && top <= y + VISIBLE_OFFSET) current = post.id;
+    }
+    if (current !== visibleId) setVisibleId(current);
+  };
 
   const username = session?.user.email?.split('@')[0] ?? 'you';
   const openTag = (tag: string) => router.push({ pathname: '/search', params: { q: tag } });
@@ -71,12 +91,31 @@ export default function PostFeedScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView ref={scrollRef} contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + spacing.xxl }]}>
-        {posts.map((post, index) => (
+      {/* Pinned while scrolling. */}
+      <View style={[styles.stickyHeader, { top: insets.top }]}>
+        <Pressable onPress={goBack} hitSlop={spacing.sm} style={styles.headerButton} accessibilityLabel="Back">
+          <Icon name="chevron" rotation={90} />
+        </Pressable>
+        <Pressable
+          onPress={() => setMenuFor(posts.find((p) => p.id === visibleId) ?? posts[0])}
+          hitSlop={spacing.sm}
+          style={[styles.headerButton, styles.headerRight]}
+          accessibilityLabel="More">
+          <Icon name="more" />
+        </Pressable>
+      </View>
+
+      <ScrollView
+        ref={scrollRef}
+        onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={64}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + BOTTOM_SPACE }]}>
+        {posts.map((post) => (
           <View
             key={post.id}
-            style={[styles.page, index > 0 && styles.divider]}
+            style={styles.page}
             onLayout={(e) => {
+              postTops.current[post.id] = e.nativeEvent.layout.y;
               if (post.id === id && !jumped.current) {
                 jumped.current = true;
                 scrollRef.current?.scrollTo({ y: e.nativeEvent.layout.y, animated: false });
@@ -86,8 +125,6 @@ export default function PostFeedScreen() {
               post={post}
               username={username}
               isOwner={post.userId === session?.user.id}
-              onBack={goBack}
-              onMore={() => setMenuFor(post)}
               voting={vote.isPending}
               onVote={(optionId) => vote.mutate({ postId: post.id, optionId })}
               onPressTag={openTag}
@@ -95,6 +132,7 @@ export default function PostFeedScreen() {
           </View>
         ))}
       </ScrollView>
+      <BottomBlur />
 
       <ActionSheet visible={menuFor !== null} onClose={() => setMenuFor(null)}>
         {menuFor && menuFor.userId === session?.user.id ? (
@@ -152,16 +190,33 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingTop: spacing.xxxl,
   },
+  // Back and "…" float over the feed; each post's title sits between them.
+  stickyHeader: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 32,
+    paddingHorizontal: spacing.md,
+    marginTop: HEADER_TOP,
+  },
+  headerButton: {
+    width: 38,
+    height: 32,
+    justifyContent: 'center',
+  },
+  headerRight: {
+    marginLeft: 'auto',
+    alignItems: 'flex-end',
+  },
   list: {
-    paddingTop: spacing.md,
+    paddingTop: HEADER_TOP,
   },
+  // Generous room between posts.
   page: {
-    paddingBottom: spacing.xl,
-  },
-  divider: {
-    paddingTop: spacing.xl,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.stroke.gray200,
+    paddingBottom: POST_GAP,
   },
   option: {
     flexDirection: 'row',

@@ -5,14 +5,15 @@ type PostCaptionProps = {
   onPressTag: (tag: string) => void;
 };
 
-// Caption text with its #tags in bold and tappable (they open Search).
+// Caption text. Any #tags written in it read quietly in gray (like the tags
+// line) and are tappable — they open Search.
 export function PostCaption({ caption, onPressTag }: PostCaptionProps) {
   const parts = caption.split(/(#[\p{L}\p{N}_]+)/gu);
   return (
     <Text variant="label">
       {parts.map((part, i) =>
         part.startsWith('#') ? (
-          <Text key={i} variant="labelBold" onPress={() => onPressTag(part)} suppressHighlighting={false}>
+          <Text key={i} variant="label" color="gray" onPress={() => onPressTag(part)}>
             {part}
           </Text>
         ) : (

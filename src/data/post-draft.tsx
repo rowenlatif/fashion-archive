@@ -37,6 +37,9 @@ type PostDraft = {
   removeTag: (tag: string) => void;
   showItems: boolean;
   setShowItems: (show: boolean) => void;
+  // Lets others remix the outfit (off by default).
+  allowRemix: boolean;
+  setAllowRemix: (allow: boolean) => void;
 
   poll: DraftPoll | null;
   setPoll: (poll: DraftPoll | null) => void;
@@ -77,6 +80,7 @@ export function PostDraftProvider({ children }: PropsWithChildren) {
   const [caption, setCaption] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [showItems, setShowItems] = useState(false);
+  const [allowRemix, setAllowRemix] = useState(false);
   const [poll, setPoll] = useState<DraftPoll | null>(null);
   const [pollLocked, setPollLocked] = useState(false);
   const [visibility, setVisibility] = useState<PostVisibility>(DEFAULT_VISIBILITY);
@@ -114,6 +118,8 @@ export function PostDraftProvider({ children }: PropsWithChildren) {
       removeTag: (tag) => setTags((current) => current.filter((t) => t !== tag)),
       showItems,
       setShowItems,
+      allowRemix,
+      setAllowRemix,
       poll,
       setPoll,
       pollLocked,
@@ -130,6 +136,7 @@ export function PostDraftProvider({ children }: PropsWithChildren) {
         setCaption(post.caption);
         setTags(post.hashtags);
         setShowItems(post.showItems);
+        setAllowRemix(post.allowRemix);
         setVisibility(post.visibility);
         setShowPrices(post.showPrices);
         setPoll(
@@ -148,7 +155,7 @@ export function PostDraftProvider({ children }: PropsWithChildren) {
         finished.current = true;
       },
     }),
-    [outfits, caption, tags, showItems, poll, pollLocked, visibility, showPrices, editingPostId],
+    [outfits, caption, tags, showItems, allowRemix, poll, pollLocked, visibility, showPrices, editingPostId],
   );
 
   return <PostDraftContext.Provider value={value}>{children}</PostDraftContext.Provider>;

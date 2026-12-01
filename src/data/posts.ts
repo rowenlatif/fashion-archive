@@ -41,6 +41,7 @@ export type Post = {
   visibility: PostVisibility;
   showPrices: boolean;
   showItems: boolean;
+  allowRemix: boolean;
   createdAt: string;
   outfits: PostOutfit[];
   hashtags: string[];
@@ -75,6 +76,7 @@ type PostRow = {
   visibility: PostVisibility;
   show_prices: boolean;
   show_items: boolean;
+  allow_remix: boolean;
   created_at: string;
   post_outfits: { position: number; back_photo_path: string | null; outfits: OutfitRow | null }[];
   post_hashtags: { tag: string }[];
@@ -87,7 +89,7 @@ type PostRow = {
 };
 
 const POST_COLUMNS = `
-  id, user_id, caption, visibility, show_prices, show_items, created_at,
+  id, user_id, caption, visibility, show_prices, show_items, allow_remix, created_at,
   post_outfits(position, back_photo_path, outfits(${OUTFIT_COLUMNS})),
   post_hashtags(tag),
   polls(prompt, closes_at, poll_options(id, position, label), poll_votes(option_id, user_id))
@@ -121,6 +123,7 @@ async function toPosts(rows: PostRow[], userId: string): Promise<Post[]> {
       visibility: row.visibility,
       showPrices: row.show_prices,
       showItems: row.show_items,
+      allowRemix: row.allow_remix,
       createdAt: row.created_at,
       outfits: ordered[i]
         .map((po) => {
@@ -183,6 +186,7 @@ export type PostInput = {
   tags: string[];
   showItems: boolean;
   showPrices: boolean;
+  allowRemix: boolean;
   visibility: PostVisibility;
   poll: { prompt: string; options: string[]; durationDays: number } | null;
 };
@@ -239,6 +243,7 @@ async function createPost(input: CreatePostInput): Promise<string> {
       visibility: input.visibility,
       show_items: input.showItems,
       show_prices: input.showPrices,
+      allow_remix: input.allowRemix,
     })
     .select('id')
     .single();
@@ -276,6 +281,7 @@ async function updatePost(input: UpdatePostInput): Promise<void> {
       visibility: input.visibility,
       show_items: input.showItems,
       show_prices: input.showPrices,
+      allow_remix: input.allowRemix,
     })
     .eq('id', input.id);
   if (error) throw error;

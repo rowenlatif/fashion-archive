@@ -1,37 +1,36 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BottomBlur } from '@/components/bottom-blur';
+import { Fab } from '@/components/fab';
 import { useTabBarInset } from '@/components/glass-tab-bar';
 import { Icon } from '@/components/icon';
-import { PlaceholderGrid, type GridTile } from '@/components/placeholder-grid';
 import { Text } from '@/components/text';
-import { usePosts } from '@/data/posts';
-import { colors, shadows, spacing } from '@/theme';
+import { formatOutfitDate } from '@/data/outfits';
+import { postLabel, usePosts, type Post } from '@/data/posts';
+import { colors, spacing } from '@/theme';
 
 const LOGO_A = require('@/assets/images/brand/logo-a.svg');
+const COLUMNS = 2;
+const GAP = spacing.md;
+const IMAGE_ASPECT = 0.66;
+// Placeholder cards after the real posts, until there's more content.
+const MIN_CARDS = 6;
 
-// Feed (Figma "FEED"): the ARCHIVE logo with notifications and create-post
-// buttons, over a three-column grid of posts. Your posts come first; gray
-// placeholders fill the rest until there's more content.
+// Feed: posts as cards in two columns, each with a little context under the
+// photo (title, date, looks, poll) — set apart from the plain photo grid of
+// your own archive. + (bottom right, like Library) creates a post.
 export default function FeedScreen() {
   const router = useRouter();
   const tabBarInset = useTabBarInset();
+  const { width } = useWindowDimensions();
   const { data: posts = [] } = usePosts();
-  const tiles: GridTile[] = posts
-    .filter((post) => post.outfits.length > 0)
-    .map((post) => {
-      const cover = post.outfits[0].outfit;
-      return {
-        key: post.id,
-        uri: cover.photoUrl,
-        // Shown whole, never cropped.
-        fit: 'contain',
-        badge: post.outfits.length > 1 ? 'multiselect' : undefined,
-        onPress: () => router.push(`/post/${post.id}`),
-      };
-    });
+
+  const cardWidth = (width - spacing.md * 2 - GAP) / COLUMNS;
+  const placeholders = Math.max(0, MIN_CARDS - posts.length);
+  const cards: (Post | null)[] = [...posts, ...Array.from({ length: placeholders }, () => null)];
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -40,28 +39,79 @@ export default function FeedScreen() {
           <Image source={LOGO_A} style={styles.logoGlyph} contentFit="contain" />
           <Text variant="title">RCHIVE</Text>
         </View>
-        <View style={styles.actions}>
-          <Pressable
-            style={styles.notifications}
-            hitSlop={spacing.sm}
-            onPress={() => router.push('/notifications')}
-            accessibilityLabel="Notifications">
-            <Icon name="bell" />
-          </Pressable>
-          <Pressable
-            style={styles.create}
-            hitSlop={spacing.sm}
-            onPress={() => router.push('/create-post')}
-            accessibilityLabel="Create post">
-            <Icon name="plus" size={12} color="white" />
-          </Pressable>
-        </View>
+        <Pressable
+          style={styles.notifications}
+          hitSlop={spacing.sm}
+          onPress={() => router.push('/notifications')}
+          accessibilityLabel="Notifications">
+          <Icon name="bell" />
+        </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: tabBarInset + spacing.lg }}>
-        <PlaceholderGrid tiles={tiles} />
+      <ScrollView contentContainerStyle={[styles.grid, { paddingBottom: tabBarInset + spacing.xxxl }]}>
+        {cards.map((post, i) =>
+          post ? (
+            <FeedCard key={post.id} post={post} width={cardWidth} onPress={() => router.push(`/post/${post.id}`)} />
+          ) : (
+            <PlaceholderCard key={`placeholder-${i}`} width={cardWidth} />
+          ),
+        )}
       </ScrollView>
+
+      <BottomBlur />
+      <View style={[styles.fabWrap, { bottom: tabBarInset + spacing.lg }]}>
+        <Fab onPress={() => router.push('/create-post')} accessibilityLabel="Create post" />
+      </View>
     </SafeAreaView>
+  );
+}
+
+function FeedCard({ post, width, onPress }: { post: Post; width: number; onPress: () => void }) {
+  const cover = post.outfits[0]?.outfit;
+  const count = post.outfits.length;
+  const title = count === 1 ? cover?.title || postLabel(post) : postLabel(post);
+  const detail = [formatOutfitDate(post.createdAt.slice(0, 10)), count > 1 ? `${count} looks` : null]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <Pressable style={{ width }} onPress={onPress}>
+      <View style={[styles.image, { height: width / IMAGE_ASPECT }]}>
+        {cover && <Image source={{ uri: cover.photoUrl }} style={styles.fill} contentFit="contain" />}
+        <View style={styles.badges}>
+          {post.poll && (
+            <View style={styles.badge}>
+              <Icon name="feed" color="white" />
+            </View>
+          )}
+          {count > 1 && (
+            <View style={styles.badge}>
+              <Icon name="multiselect" color="white" />
+            </View>
+          )}
+        </View>
+      </View>
+      <View style={styles.info}>
+        <Text variant="body" numberOfLines={1}>
+          {title}
+        </Text>
+        <Text variant="mono" color="gray" numberOfLines={1}>
+          {detail}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function PlaceholderCard({ width }: { width: number }) {
+  return (
+    <View style={{ width }}>
+      <View style={[styles.image, styles.placeholder, { height: width / IMAGE_ASPECT }]} />
+      <View style={styles.info}>
+        <View style={[styles.placeholderLine, { width: width * 0.6 }]} />
+        <View style={[styles.placeholderLine, styles.placeholderLineShort, { width: width * 0.4 }]} />
+      </View>
+    </View>
   );
 }
 
@@ -76,7 +126,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
-    paddingBottom: 11,
+    paddingBottom: spacing.md,
   },
   logo: {
     flexDirection: 'row',
@@ -88,23 +138,54 @@ const styles = StyleSheet.create({
     height: 19.04,
     marginRight: -3,
   },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
   notifications: {
     paddingHorizontal: spacing.sm,
     paddingVertical: 6,
-    borderRadius: spacing.md,
   },
-  create: {
-    width: 24,
-    height: 24,
-    borderRadius: spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.button.black,
-    ...shadows.button,
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: GAP,
+    rowGap: spacing.xl,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.xs,
+  },
+  image: {
+    backgroundColor: colors.background.gray50,
+  },
+  fill: {
+    width: '100%',
+    height: '100%',
+  },
+  badges: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  badge: {
+    padding: spacing.xs,
+    borderRadius: spacing.sm,
+    backgroundColor: colors.background.blackOverlay,
+  },
+  info: {
+    gap: 2,
+    paddingTop: spacing.sm,
+  },
+  placeholder: {
+    backgroundColor: colors.background.placeholder,
+  },
+  placeholderLine: {
+    height: 12,
+    borderRadius: 2,
+    backgroundColor: colors.background.placeholder,
+  },
+  placeholderLineShort: {
+    marginTop: spacing.xs,
+  },
+  fabWrap: {
+    position: 'absolute',
+    right: spacing.xxl,
   },
 });
