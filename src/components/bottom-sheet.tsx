@@ -16,8 +16,8 @@ export function BottomSheet({ preview, outfits }: BottomSheetProps) {
   return (
     <GlassSurface shadow="none" radius={spacing.xl} contentStyle={styles.content}>
       <View style={styles.handle} />
-      <Text variant="caption" color="gray" style={styles.title}>
-        LINKED OUTFITS
+      <Text variant="label" style={styles.title}>
+        Linked Outfits
       </Text>
       <LinkedItemPreview {...preview} />
       <View style={styles.list}>

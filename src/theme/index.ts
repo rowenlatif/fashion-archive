@@ -14,6 +14,8 @@ export const colors = {
     blackOverlay: 'rgba(0, 0, 0, 0.2)',
     // Search bar fill.
     gray50: '#F8F8F8',
+    // Placeholder tiles (Feed, until real posts exist).
+    placeholder: '#D4D4D4',
   },
   button: {
     black: '#000000',
@@ -54,6 +56,22 @@ export const gradients = {
 } as const;
 
 export const typography = {
+  // Pen handwriting — values written onto the post-celebration archive card.
+  handwritten: {
+    fontFamily: 'ReenieBeanie_400Regular',
+    fontSize: 22,
+    lineHeight: 24,
+    fontWeight: '400',
+    letterSpacing: 0.3,
+  },
+  // Editorial display headline (post-celebration "cover").
+  instrumentDisplay: {
+    fontFamily: 'InstrumentSerif_400Regular',
+    fontSize: 44,
+    lineHeight: 48,
+    fontWeight: '400',
+    letterSpacing: -0.5,
+  },
   instrumentTitle: {
     fontFamily: 'InstrumentSerif_400Regular',
     fontSize: 24,
@@ -100,6 +118,14 @@ export const typography = {
     fontWeight: '400',
     letterSpacing: 0,
     color: colors.text.gray,
+  },
+  // Bold counterpart of satoshiLabel, for emphasis inside a line.
+  satoshiLabelBold: {
+    fontFamily: 'Satoshi-Bold',
+    fontSize: 14,
+    lineHeight: 18.2,
+    fontWeight: '400',
+    letterSpacing: 0,
   },
   // Labels and form rows in the logging flow.
   satoshiLabel: {
@@ -165,6 +191,14 @@ export const shadows = {
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.17,
     shadowRadius: 9,
+  },
+  // Category pills on the outfit editor — a soft, diffuse lift so white pills
+  // read against a white background.
+  pill: {
+    shadowColor: colors.text.black,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
   },
   // Home "+" button — a soft lift, lighter than the panel shadow.
   fab: {

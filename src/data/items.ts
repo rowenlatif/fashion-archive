@@ -10,11 +10,13 @@ export type ItemRow = {
   category: ItemCategory;
   brand: string | null;
   color: string;
+  // Postgres numeric — may arrive as a string.
+  price: number | string | null;
   image_path: string;
   cutout_image_path: string | null;
 };
 
-const ITEM_COLUMNS = 'id, title, category, brand, color, image_path, cutout_image_path';
+const ITEM_COLUMNS = 'id, title, category, brand, color, price, image_path, cutout_image_path';
 
 // Resolves every row's image_path/cutout_image_path to signed URLs in one
 // batched request, rather than one round trip per item.
@@ -32,6 +34,7 @@ export async function toClothingItems(rows: ItemRow[]): Promise<ClothingItem[]> 
     category: row.category,
     brand: row.brand,
     color: row.color,
+    price: row.price === null ? null : Number(row.price),
     imageUrl: urls[row.image_path],
     cutoutImageUrl: row.cutout_image_path ? (urls[row.cutout_image_path] ?? null) : null,
   }));
@@ -55,6 +58,7 @@ export type ItemFields = {
   category: ItemCategory;
   brand: string;
   color: string;
+  price: number | null;
 };
 
 export type CreateItemInput = ItemFields & {
@@ -83,6 +87,7 @@ async function createItem(input: CreateItemInput): Promise<ClothingItem> {
       category: input.category,
       brand: input.brand || null,
       color: input.color,
+      price: input.price,
       image_path: imagePath,
       image_source: input.image.kind,
     })
@@ -104,6 +109,7 @@ async function updateItem({ id, ...fields }: UpdateItemInput): Promise<ClothingI
       category: fields.category,
       brand: fields.brand || null,
       color: fields.color,
+      price: fields.price,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)

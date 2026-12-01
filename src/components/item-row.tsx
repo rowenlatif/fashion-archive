@@ -13,8 +13,9 @@ const ACTION_WIDTH = 72;
 
 type ItemRowProps = {
   item: ClothingItem;
-  selected: boolean;
-  onPress: () => void;
+  selected?: boolean;
+  // Omit to show the card read-only, with no selection marker.
+  onPress?: () => void;
   showDivider: boolean;
   // Only passed for items created this session — swipe left to reveal them.
   onEdit?: () => void;
@@ -23,29 +24,37 @@ type ItemRowProps = {
 
 // Wardrobe list card (Figma "LO - Card"): photo, title, brand, color swatch,
 // and a selection marker — dashed ring when unselected, green check when picked.
-export function ItemRow({ item, selected, onPress, showDivider, onEdit, onDelete }: ItemRowProps) {
+export function ItemRow({ item, selected = false, onPress, showDivider, onEdit, onDelete }: ItemRowProps) {
   const row = (
     <Pressable
       onPress={onPress}
+      disabled={!onPress}
       style={[styles.row, showDivider && styles.divider]}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: selected }}>
+      accessibilityRole={onPress ? 'checkbox' : undefined}
+      accessibilityState={onPress ? { checked: selected } : undefined}>
       <View style={styles.imageBox}>
         <Image source={{ uri: item.cutoutImageUrl ?? item.imageUrl }} style={styles.image} contentFit="contain" />
       </View>
       <View style={styles.body}>
         <View style={styles.text}>
           <Text variant="body">{item.title}</Text>
-          {item.brand ? <Text variant="mono">{item.brand}</Text> : null}
+          {item.brand || item.price !== null ? (
+            <Text variant="mono">
+              {[item.brand, item.price !== null ? `$${item.price % 1 === 0 ? item.price : item.price.toFixed(2)}` : null]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+          ) : null}
           <ColorDot color={item.color} />
         </View>
-        {selected ? (
-          <View style={styles.checked}>
-            <Icon name="check" size={12} />
-          </View>
-        ) : (
-          <View style={styles.unchecked} />
-        )}
+        {onPress &&
+          (selected ? (
+            <View style={styles.checked}>
+              <Icon name="check" size={12} />
+            </View>
+          ) : (
+            <View style={styles.unchecked} />
+          ))}
       </View>
     </Pressable>
   );

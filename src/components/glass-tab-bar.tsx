@@ -26,11 +26,11 @@ const BAR_HEIGHT = SEGMENT_HEIGHT + PADDING * 2;
 // Matches ViewToggle's spring so both selectors move the same way.
 const SPRING = { damping: 30, stiffness: 160, overshootClamping: true };
 
-// Distance from the bottom of the screen to the bar. On Face ID iPhones the bar
-// sits partly inside the home-indicator area, like the system tab bar does.
+// Distance from the bottom of the screen to the bar: fully above the home
+// indicator on Face ID iPhones.
 function useBarBottom() {
   const insets = useSafeAreaInsets();
-  return Math.max(insets.bottom - spacing.md, spacing.md);
+  return Math.max(insets.bottom, spacing.lg);
 }
 
 // How much bottom space a tab screen should leave clear so content and

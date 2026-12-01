@@ -1,15 +1,20 @@
-import { Image } from 'expo-image';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ActionSheet } from '@/components/action-sheet';
 import { Button } from '@/components/button';
 import { FlowHeader } from '@/components/flow-header';
-import { Icon } from '@/components/icon';
-import { EMPTY_ITEM_FORM, isItemFormComplete, ItemForm, type ItemFormValues } from '@/components/item-form';
+import { ItemDetailsSheet } from '@/components/item-details-sheet';
+import {
+  EMPTY_ITEM_FORM,
+  formatPriceInput,
+  isItemFormComplete,
+  parsePrice,
+  type ItemFormValues,
+} from '@/components/item-form';
 import { ItemRow } from '@/components/item-row';
+import { SearchBar } from '@/components/search-bar';
 import { SourceSheet } from '@/components/source-sheet';
 import { Text } from '@/components/text';
 import { useCreateItem, useDeleteItem, useItems, useUpdateItem } from '@/data/items';
@@ -17,7 +22,7 @@ import { useOutfitDraft } from '@/data/outfit-draft';
 import { useGoBack } from '@/hooks/use-go-back';
 import { useImagePicker } from '@/hooks/use-image-picker';
 import { errorMessage } from '@/lib/error-message';
-import { colors, spacing, typography } from '@/theme';
+import { colors, spacing } from '@/theme';
 import { CATEGORY_LABELS, isItemCategory, type ClothingItem, type ImageSourceKind, type ItemCategory } from '@/types/domain';
 
 // Bottom CTA: 43pt tall, sitting 16pt above the home-indicator inset.
@@ -85,7 +90,11 @@ function CategoryItemsScreen({ category }: { category: ItemCategory }) {
 
   const onEdit = (item: ClothingItem) => {
     setSheetError(null);
-    setSheet({ mode: 'edit', item, values: { title: item.title, brand: item.brand ?? '', color: item.color } });
+    setSheet({
+      mode: 'edit',
+      item,
+      values: { title: item.title, brand: item.brand ?? '', color: item.color, price: formatPriceInput(item.price) },
+    });
   };
 
   const onDelete = (item: ClothingItem) =>
@@ -107,6 +116,7 @@ function CategoryItemsScreen({ category }: { category: ItemCategory }) {
     const fields = {
       title: sheet.values.title.trim(),
       brand: sheet.values.brand.trim(),
+      price: parsePrice(sheet.values.price),
       color: sheet.values.color!,
       category,
     };
@@ -148,21 +158,7 @@ function CategoryItemsScreen({ category }: { category: ItemCategory }) {
           onBack={goBack}
           action={<Button label="Add New" size="small" onPress={() => setSourceOpen(true)} />}
         />
-        <View style={styles.search}>
-          <View style={styles.searchField}>
-            <Icon name="search" color="gray" />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search"
-              placeholderTextColor={colors.text.gray}
-              style={styles.searchInput}
-              returnKeyType="search"
-            />
-          </View>
-          {/* Filtering by finer detail (neckline, sleeve…) arrives in Phase 2. */}
-          <Icon name="filter" color="gray" />
-        </View>
+        <SearchBar value={query} onChangeText={setQuery} />
       </View>
 
       {isLoading ? (
@@ -216,36 +212,21 @@ function CategoryItemsScreen({ category }: { category: ItemCategory }) {
         onLink={(url) => startCreate('link', url)}
       />
 
-      <ActionSheet visible={sheet !== null} onClose={() => setSheet(null)}>
-        {sheet && (
-          <View style={styles.sheet}>
-            <Text variant="label" style={styles.sheetTitle}>
-              {sheet.mode === 'create' ? `Add new ${labels.singular.toLowerCase()}` : `Edit ${labels.singular.toLowerCase()}`}
-            </Text>
-            <Image
-              source={{ uri: sheet.mode === 'create' ? sheet.imageUri : (sheet.item.cutoutImageUrl ?? sheet.item.imageUrl) }}
-              style={styles.sheetImage}
-              contentFit="contain"
-            />
-            <ItemForm
-              category={category}
-              values={sheet.values}
-              onChange={(values) => setSheet({ ...sheet, values })}
-            />
-            {sheetError && (
-              <Text variant="caption" color="gray">
-                {sheetError}
-              </Text>
-            )}
-            <Button
-              label={saving ? 'Saving…' : sheet.mode === 'create' ? 'Add to wardrobe' : 'Save changes'}
-              size="large"
-              onPress={onSaveSheet}
-              disabled={!isItemFormComplete(sheet.values) || saving}
-            />
-          </View>
-        )}
-      </ActionSheet>
+      <ItemDetailsSheet
+        visible={sheet !== null}
+        onClose={() => setSheet(null)}
+        heading={`${sheet?.mode === 'edit' ? 'Edit' : 'Add new'} ${labels.singular.toLowerCase()}`}
+        imageUri={
+          sheet ? (sheet.mode === 'create' ? sheet.imageUri : (sheet.item.cutoutImageUrl ?? sheet.item.imageUrl)) : null
+        }
+        category={category}
+        values={sheet?.values ?? EMPTY_ITEM_FORM}
+        onChange={(values) => sheet && setSheet({ ...sheet, values })}
+        onSave={onSaveSheet}
+        saveLabel={sheet?.mode === 'edit' ? 'Save changes' : 'Add to wardrobe'}
+        saving={saving}
+        error={sheetError}
+      />
     </SafeAreaView>
   );
 }
@@ -260,28 +241,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.md,
   },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginHorizontal: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: spacing.xs,
-    backgroundColor: colors.background.gray50,
-  },
-  searchField: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  searchInput: {
-    ...typography.ibmBody,
-    flex: 1,
-    padding: 0,
-    color: colors.text.black,
-  },
   loading: {
     marginTop: spacing.xxl,
   },
@@ -294,16 +253,5 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 22,
     right: 22,
-  },
-  sheet: {
-    alignItems: 'center',
-    gap: spacing.xl,
-  },
-  sheetTitle: {
-    textAlign: 'center',
-  },
-  sheetImage: {
-    width: 177,
-    height: 203,
   },
 });

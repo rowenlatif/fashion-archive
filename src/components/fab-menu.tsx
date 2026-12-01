@@ -10,22 +10,38 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassSurface } from '@/components/glass-surface';
 import { Icon, type IconName } from '@/components/icon';
+import { SourceOptions } from '@/components/source-options';
 import { Text } from '@/components/text';
 import { colors, shadows, spacing } from '@/theme';
 
 export type FabMenuProps = {
   visible: boolean;
   onClose: () => void;
-  onLogOutfit: () => void;
   onCatalogItem: () => void;
-  // Fires once the close animation has finished and the menu's modal is gone —
-  // the safe moment to present another sheet.
-  onDismissed?: () => void;
+  // "Log an Outfit" asks where the photo comes from, inside this same sheet.
+  onLogFromPhotos: () => void;
+  onLogFromCamera: () => void;
+  onLogFromLink: (url: string) => void;
+  // Skip the model photo and arrange pieces as a collage.
+  onLogFreeform: () => void;
 };
 
 const SPRING = { damping: 30, stiffness: 160, overshootClamping: true };
+// Small beat after the modal unmounts before presenting anything else.
+const AFTER_HIDE_MS = 100;
 
-export function FabMenu({ visible, onClose, onLogOutfit, onCatalogItem, onDismissed }: FabMenuProps) {
+// The + menu. Everything happens inside this one sheet — choosing "Log an
+// Outfit" swaps its content to Photos / Link / Scan rather than opening a
+// second modal (iOS can't reliably present one while another is closing).
+export function FabMenu({
+  visible,
+  onClose,
+  onCatalogItem,
+  onLogFromPhotos,
+  onLogFromCamera,
+  onLogFromLink,
+  onLogFreeform,
+}: FabMenuProps) {
   const [mounted, setMounted] = useState(visible);
   const progress = useSharedValue(visible ? 1 : 0);
   const insets = useSafeAreaInsets();
@@ -33,19 +49,22 @@ export function FabMenu({ visible, onClose, onLogOutfit, onCatalogItem, onDismis
   // Mount immediately on opening — a render-phase update (React's "adjusting
   // state when a prop changes" pattern) rather than a setState inside the
   // effect below, which only needs to own the animation itself.
+  const [page, setPage] = useState<'menu' | 'source'>('menu');
   if (visible && !mounted) {
     setMounted(true);
+    setPage('menu');
   }
 
-  const dismissedRef = useRef(onDismissed);
-  useEffect(() => {
-    dismissedRef.current = onDismissed;
-  }, [onDismissed]);
+  // The chosen action runs once the menu is fully gone, so the next screen,
+  // camera or picker isn't presented underneath it.
+  const pending = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const hide = () => {
       setMounted(false);
-      dismissedRef.current?.();
+      const run = pending.current;
+      pending.current = null;
+      if (run) setTimeout(run, AFTER_HIDE_MS);
     };
     progress.value = withSpring(visible ? 1 : 0, SPRING, (finished) => {
       if (finished && !visible) runOnJS(hide)();
@@ -64,8 +83,8 @@ export function FabMenu({ visible, onClose, onLogOutfit, onCatalogItem, onDismis
   if (!mounted) return null;
 
   const select = (action: () => void) => {
+    pending.current = action;
     onClose();
-    action();
   };
 
   return (
@@ -78,10 +97,21 @@ export function FabMenu({ visible, onClose, onLogOutfit, onCatalogItem, onDismis
         pointerEvents="box-none">
         <GlassSurface shadow="panel" radius={spacing.xl} style={styles.surface} contentStyle={styles.content}>
           <View style={styles.handle} />
-          <View style={styles.options}>
-            <FabMenuOption icon="calendar" label="Log an Outfit" onPress={() => select(onLogOutfit)} />
-            <FabMenuOption icon="hanger" label="Catalog an Item" onPress={() => select(onCatalogItem)} />
-          </View>
+          {page === 'menu' ? (
+            <View style={styles.options}>
+              <FabMenuOption icon="calendar" label="Log an Outfit" onPress={() => setPage('source')} />
+              <FabMenuOption icon="hanger" label="Catalog an Item" onPress={() => select(onCatalogItem)} />
+            </View>
+          ) : (
+            <SourceOptions
+              action="Log an outfit"
+              onBack={() => setPage('menu')}
+              onPhotos={() => select(onLogFromPhotos)}
+              onScan={() => select(onLogFromCamera)}
+              onLink={(url) => select(() => onLogFromLink(url))}
+              onFreeform={() => select(onLogFreeform)}
+            />
+          )}
         </GlassSurface>
       </Animated.View>
     </Modal>

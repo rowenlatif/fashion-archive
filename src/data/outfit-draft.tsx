@@ -1,10 +1,18 @@
 import { createContext, useContext, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 
-import type { ClothingItem, ItemCategory, Outfit } from '@/types/domain';
+import type { ClothingItem, ItemCategory, Outfit, OutfitKind, PieceOffset } from '@/types/domain';
 
 export type DraftPhoto = { uri: string; width: number; height: number };
 
 type OutfitDraft = {
+  // 'freeform' has no model photo: pieces are arranged on a blank canvas.
+  kind: OutfitKind;
+  startFreeform: () => void;
+  // Freeform: the canvas's width / height, so the details preview and the
+  // posted snapshot keep the same proportions as the editor.
+  canvasAspect: number | null;
+  setCanvasAspect: (aspect: number) => void;
+
   photo: DraftPhoto | null;
   setPhoto: (photo: DraftPhoto) => void;
 
@@ -20,6 +28,10 @@ type OutfitDraft = {
   createdItemIds: ReadonlySet<string>;
   markCreated: (id: string) => void;
 
+  // Where each piece has been dragged to on the outfit "home" (editor only).
+  pieceOffsets: Record<string, PieceOffset>;
+  setPieceOffset: (id: string, offset: PieceOffset) => void;
+
   title: string;
   setTitle: (title: string) => void;
   tagId: string | null;
@@ -29,7 +41,7 @@ type OutfitDraft = {
 
   // Set when editing an already-posted outfit rather than logging a new one.
   editingOutfitId: string | null;
-  loadForEdit: (outfit: Outfit, photo: DraftPhoto, tagId: string | null) => void;
+  loadForEdit: (outfit: Outfit, photo: DraftPhoto | null, tagId: string | null) => void;
 
   // Set right before leaving on purpose (after posting) so the
   // "save or delete?" exit sheet doesn't interrupt.
@@ -42,9 +54,12 @@ const OutfitDraftContext = createContext<OutfitDraft | null>(null);
 // Lives in the log-outfit stack's layout, so the draft survives moving between
 // steps and is discarded when the flow is closed.
 export function OutfitDraftProvider({ children }: PropsWithChildren) {
+  const [kind, setKind] = useState<OutfitKind>('model');
+  const [canvasAspect, setCanvasAspect] = useState<number | null>(null);
   const [photo, setPhoto] = useState<DraftPhoto | null>(null);
   const [items, setItems] = useState<ClothingItem[]>([]);
   const [createdItemIds, setCreatedItemIds] = useState<ReadonlySet<string>>(new Set());
+  const [pieceOffsets, setPieceOffsets] = useState<Record<string, PieceOffset>>({});
   const [title, setTitle] = useState('');
   const [tagId, setTagId] = useState<string | null>(null);
   const [date, setDate] = useState(() => new Date());
@@ -53,6 +68,13 @@ export function OutfitDraftProvider({ children }: PropsWithChildren) {
 
   const value = useMemo<OutfitDraft>(
     () => ({
+      kind,
+      startFreeform: () => {
+        setKind('freeform');
+        setPhoto(null);
+      },
+      canvasAspect,
+      setCanvasAspect,
       photo,
       setPhoto,
       items,
@@ -69,6 +91,8 @@ export function OutfitDraftProvider({ children }: PropsWithChildren) {
       removeItem: (id) => setItems((current) => current.filter((item) => item.id !== id)),
       createdItemIds,
       markCreated: (id) => setCreatedItemIds((current) => new Set(current).add(id)),
+      pieceOffsets,
+      setPieceOffset: (id, offset) => setPieceOffsets((current) => ({ ...current, [id]: offset })),
       title,
       setTitle,
       tagId,
@@ -78,7 +102,10 @@ export function OutfitDraftProvider({ children }: PropsWithChildren) {
       editingOutfitId,
       loadForEdit: (outfit, outfitPhoto, outfitTagId) => {
         setEditingOutfitId(outfit.id);
+        setKind(outfit.kind);
         setPhoto(outfitPhoto);
+        setPieceOffsets(outfit.layout?.offsets ?? {});
+        setCanvasAspect(outfit.layout?.canvasAspect ?? null);
         setItems(outfit.items);
         setTitle(outfit.title ?? '');
         setTagId(outfitTagId);
@@ -90,7 +117,7 @@ export function OutfitDraftProvider({ children }: PropsWithChildren) {
         finished.current = true;
       },
     }),
-    [photo, items, createdItemIds, title, tagId, date, editingOutfitId],
+    [kind, canvasAspect, photo, items, createdItemIds, pieceOffsets, title, tagId, date, editingOutfitId],
   );
 
   return <OutfitDraftContext.Provider value={value}>{children}</OutfitDraftContext.Provider>;

@@ -1,41 +1,39 @@
 import { Image, type ImageSource } from 'expo-image';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/text';
-import { colors, spacing } from '@/theme';
 
 export type LinkedItemPreviewProps = {
   image?: ImageSource | number;
   label: string;
+  // With several pieces shown side by side, the one being browsed.
+  selected?: boolean;
+  onPress?: () => void;
 };
 
-// The hero image placeholder has no bound Figma color token (confirmed
-// "just a placeholder"); reusing stroke.gray100 as the closest existing
-// neutral rather than inlining a one-off hex value.
-export function LinkedItemPreview({ image, label }: LinkedItemPreviewProps) {
+// Small piece thumbnail with its name beneath (Figma "Linked Outfits" sheet).
+export function LinkedItemPreview({ image, label, selected = true, onPress }: LinkedItemPreviewProps) {
   return (
-    <View style={styles.container}>
+    <Pressable style={styles.container} onPress={onPress} disabled={!onPress}>
       <View style={styles.imageWrap}>
-        {image && <Image source={image} style={styles.image} contentFit="cover" />}
+        {image && <Image source={image} style={styles.image} contentFit="contain" />}
       </View>
-      <Text variant="mono" style={styles.label}>
+      <Text variant="mono" color={selected ? 'black' : 'gray'} style={styles.label} numberOfLines={1}>
         {label}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: 6,
+    maxWidth: 120,
   },
   imageWrap: {
-    width: 80,
-    height: 80,
-    borderRadius: spacing.sm,
-    backgroundColor: colors.stroke.gray100,
-    overflow: 'hidden',
+    width: 68,
+    height: 58,
   },
   image: {
     width: '100%',

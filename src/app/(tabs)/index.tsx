@@ -1,7 +1,7 @@
 import type { ImageSource } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
@@ -12,10 +12,12 @@ import { FabMenu } from '@/components/fab-menu';
 import { useTabBarInset } from '@/components/glass-tab-bar';
 import { MostWornCard } from '@/components/most-worn-card';
 import { OutfitGrid } from '@/components/outfit-grid';
-import { SourceSheet } from '@/components/source-sheet';
+import { PostedCelebration } from '@/components/posted-celebration';
+import { Text } from '@/components/text';
 import type { ViewToggleValue } from '@/components/view-toggle';
-import { useMostWornItems, useOutfits } from '@/data/outfits';
+import { formatOutfitDate, useMostWornItems, useOutfits } from '@/data/outfits';
 import { useImagePicker } from '@/hooks/use-image-picker';
+import { photoFromLink } from '@/lib/prepare-photo';
 import { colors, spacing } from '@/theme';
 
 const MONTH_NAMES = [
@@ -28,10 +30,11 @@ type MonthDay = { date: number; image?: ImageSource; outfitId?: string } | null;
 export default function HomeScreen() {
   const [view, setView] = useState<ViewToggleValue>('grid');
   const [menuOpen, setMenuOpen] = useState(false);
-  // "Log an Outfit" first asks where the photo comes from. The sheet opens only
-  // once the + menu has fully closed (two modals can't overlap on iOS).
-  const [sourcePending, setSourcePending] = useState(false);
-  const [sourceOpen, setSourceOpen] = useState(false);
+  // Dev-only: preview the post celebration with the latest outfit.
+  const [celebrationPreview, setCelebrationPreview] = useState<{
+    photo: { uri: string; width: number; height: number };
+    outfit: (typeof outfits)[number];
+  } | null>(null);
   const { takePhoto } = useImagePicker();
   // Space taken by the floating glass tab bar (includes the home indicator).
   const tabBarInset = useTabBarInset();
@@ -64,6 +67,7 @@ export default function HomeScreen() {
   const mostWorn = useMostWornItems(currentMonthOutfits);
 
   const outfitPhotos: ImageSource[] = outfits.map((outfit) => ({ uri: outfit.photoUrl }));
+  const outfitFits = outfits.map((outfit): 'cover' | 'contain' => (outfit.kind === 'freeform' ? 'contain' : 'cover'));
   const openGridOutfit = (index: number) => {
     const outfit = outfits[index];
     if (outfit) router.push(`/outfit/${outfit.id}`);
@@ -80,9 +84,23 @@ export default function HomeScreen() {
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: tabBarInset + spacing.xxxl }]}>
         <AppHeader value={view} onChange={setView} />
+        {__DEV__ && outfits.length > 0 && (
+          <Pressable
+            style={styles.devButton}
+            onPress={async () => {
+              const latest = outfits[0];
+              const photo =
+                latest.kind === 'freeform'
+                  ? { uri: latest.photoUrl, width: (latest.layout?.canvasAspect ?? 0.6) * 1000, height: 1000 }
+                  : await photoFromLink(latest.photoUrl);
+              setCelebrationPreview({ photo, outfit: latest });
+            }}>
+            <Text variant="caption">Preview celebration (dev only)</Text>
+          </Pressable>
+        )}
         {view === 'grid' ? (
           <View style={styles.gridWrap}>
-            <OutfitGrid images={outfitPhotos} onPressImage={openGridOutfit} />
+            <OutfitGrid images={outfitPhotos} fits={outfitFits} onPressImage={openGridOutfit} />
           </View>
         ) : (
           <View style={styles.calendarWrap}>
@@ -114,21 +132,9 @@ export default function HomeScreen() {
       <FabMenu
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
-        onLogOutfit={() => setSourcePending(true)}
         onCatalogItem={() => router.push('/catalog-item')}
-        onDismissed={() => {
-          if (sourcePending) {
-            setSourcePending(false);
-            setSourceOpen(true);
-          }
-        }}
-      />
-      <SourceSheet
-        visible={sourceOpen}
-        action="Log an outfit"
-        onClose={() => setSourceOpen(false)}
-        onPhotos={() => router.push('/log-outfit')}
-        onScan={async () => {
+        onLogFromPhotos={() => router.push('/log-outfit')}
+        onLogFromCamera={async () => {
           const photo = await takePhoto();
           if (photo) {
             router.push({
@@ -137,13 +143,35 @@ export default function HomeScreen() {
             });
           }
         }}
-        onLink={(url) => router.push({ pathname: '/log-outfit', params: { source: 'link', uri: url } })}
+        onLogFromLink={(url) => router.push({ pathname: '/log-outfit', params: { source: 'link', uri: url } })}
+        onLogFreeform={() => router.push({ pathname: '/log-outfit/build', params: { freeform: '1' } })}
       />
+      {/* Full screen, above the tab bar. */}
+      <Modal visible={celebrationPreview !== null} animationType="none" statusBarTranslucent>
+        {celebrationPreview && (
+          <PostedCelebration
+            photo={celebrationPreview.photo}
+            title={celebrationPreview.outfit.title || 'untitled'}
+            lookNumber={outfits.length}
+            occasion={celebrationPreview.outfit.tags[0]}
+            date={formatOutfitDate(celebrationPreview.outfit.wornDate)}
+            pieces={celebrationPreview.outfit.items.map((item) => item.title)}
+            colors={[...new Set(celebrationPreview.outfit.items.map((item) => item.color))]}
+            onClose={() => setCelebrationPreview(null)}
+          />
+        )}
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  devButton: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.sm,
+    marginHorizontal: spacing.xl,
+    paddingVertical: spacing.xs,
+  },
   safeArea: {
     flex: 1,
     backgroundColor: colors.background.white,

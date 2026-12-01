@@ -1,7 +1,7 @@
 import { Image, type ImageSource } from 'expo-image';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Chip } from '@/components/chip';
+import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
 import { colors, spacing } from '@/theme';
 
@@ -10,41 +10,49 @@ export type LinkedOutfitRowProps = {
   title: string;
   date: string;
   tags: string[];
+  onPress?: () => void;
 };
 
-export function LinkedOutfitRow({ image, title, date, tags }: LinkedOutfitRowProps) {
+// Linked-outfit card (Figma "Linked Outfits" sheet): the full outfit photo on
+// the left, shown whole; title, date and occasion stacked on the right.
+export function LinkedOutfitRow({ image, title, date, tags, onPress }: LinkedOutfitRowProps) {
   return (
-    <View style={styles.row}>
+    <Pressable style={styles.row} onPress={onPress} disabled={!onPress}>
       <View style={styles.thumb}>
-        {image && <Image source={image} style={styles.image} contentFit="cover" />}
+        {image && <Image source={image} style={styles.image} contentFit="contain" />}
       </View>
       <View style={styles.info}>
-        <Text variant="mono">{title}</Text>
-        <Text variant="caption">{date}</Text>
-        <View style={styles.tags}>
-          {tags.map((tag, i) => (
-            <Chip key={`${tag}-${i}`} label={tag} />
-          ))}
+        <Text variant="body">{title}</Text>
+        <View style={styles.meta}>
+          <Icon name="time" />
+          <Text variant="mono">{date}</Text>
         </View>
+        {tags.length > 0 && (
+          <View style={styles.meta}>
+            <Icon name="category" />
+            <Text variant="mono">{tags.join('  ')}</Text>
+          </View>
+        )}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    gap: spacing.md,
-    padding: spacing.md,
+    alignItems: 'center',
+    gap: spacing.tight,
+    height: 140,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: spacing.md,
     backgroundColor: colors.background.white,
-    borderRadius: spacing.sm,
   },
+  // Tall and narrow to suit a full-body photo; contained so nothing is cropped.
   thumb: {
-    width: 80,
-    height: 80,
-    borderRadius: spacing.sm,
-    backgroundColor: colors.stroke.gray100,
-    overflow: 'hidden',
+    width: 64,
+    height: '100%',
   },
   image: {
     width: '100%',
@@ -52,11 +60,11 @@ const styles = StyleSheet.create({
   },
   info: {
     flex: 1,
-    justifyContent: 'center',
     gap: spacing.xs,
   },
-  tags: {
+  meta: {
     flexDirection: 'row',
-    gap: spacing.xs,
+    alignItems: 'center',
+    gap: 6,
   },
 });

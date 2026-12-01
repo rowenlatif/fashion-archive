@@ -2,7 +2,7 @@ import { Text as RNText, StyleSheet, type TextProps } from 'react-native';
 
 import { colors, typography } from '@/theme';
 
-export type TextVariant = 'title' | 'body' | 'bodyLarge' | 'satoshiBody' | 'mono' | 'caption' | 'micro' | 'label';
+export type TextVariant = 'display' | 'handwritten' | 'title' | 'body' | 'bodyLarge' | 'satoshiBody' | 'mono' | 'caption' | 'micro' | 'label' | 'labelBold';
 
 export type AppTextProps = TextProps & {
   variant?: TextVariant;
@@ -14,6 +14,8 @@ export function Text({ variant = 'body', color, style, ...rest }: AppTextProps) 
 }
 
 const styles = StyleSheet.create({
+  display: typography.instrumentDisplay,
+  handwritten: typography.handwritten,
   title: typography.instrumentTitle,
   body: typography.instrumentBody,
   bodyLarge: typography.instrumentBodyLarge,
@@ -22,4 +24,5 @@ const styles = StyleSheet.create({
   caption: typography.ibmCaption,
   micro: typography.ibmMicro,
   label: typography.satoshiLabel,
+  labelBold: typography.satoshiLabelBold,
 });

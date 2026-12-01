@@ -14,20 +14,43 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Icon } from '@/components/icon';
 import { IconToolbar } from '@/components/icon-toolbar';
+import { LinkedOutfitsSheet } from '@/components/linked-outfits-sheet';
 import { OutfitDetailsCard } from '@/components/outfit-details-card';
 import { OutfitTitleBlock } from '@/components/outfit-title-block';
 import { Text } from '@/components/text';
-import { useOutfitDetail } from '@/data/outfits';
+import { formatOutfitDate, useOutfit, useOutfits } from '@/data/outfits';
 import { useGoBack } from '@/hooks/use-go-back';
 import { colors, spacing } from '@/theme';
 
 const PUSH_DURATION = 340;
+// Frame shape for a full-body model photo, and the fallback for a collage.
+const MODEL_ASPECT = 161 / 595;
+const FREEFORM_ASPECT = 0.6;
 const PUSH_EASING = Easing.out(Easing.cubic);
 
 export default function OutfitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: outfit, isLoading } = useOutfitDetail(id);
-  const [index, setIndex] = useState(0);
+  // The arrows step through every outfit in the same order as the gallery
+  // grid. `index` is null until the first arrow tap; until then the outfit
+  // that was opened is shown.
+  const { data: allOutfits = [] } = useOutfits();
+  const { data: openedOutfit, isLoading } = useOutfit(id);
+  const [index, setIndex] = useState<number | null>(null);
+  const openedIndex = allOutfits.findIndex((o) => o.id === id);
+  const currentIndex = index ?? openedIndex;
+  const current = (currentIndex >= 0 ? allOutfits[currentIndex] : undefined) ?? openedOutfit ?? undefined;
+  const outfit = current && {
+    title: current.title ?? '',
+    time: formatOutfitDate(current.wornDate),
+    category: current.tags[0] ?? '',
+    photo: { uri: current.photoUrl },
+    freeform: current.kind === 'freeform',
+    // A collage keeps its canvas's shape and is shown whole.
+    aspect: current.kind === 'freeform' ? (current.layout?.canvasAspect ?? FREEFORM_ASPECT) : MODEL_ASPECT,
+    items: current.items.map((item) => ({ image: { uri: item.cutoutImageUrl ?? item.imageUrl }, label: item.title })),
+  };
+  const hasPrev = currentIndex > 0;
+  const hasNext = currentIndex >= 0 && currentIndex < allOutfits.length - 1;
   // A shared value, not React state: the entering/exiting worklets below are
   // the SAME function reference on every tap, so each one just reads
   // whatever direction is current at the moment it actually runs on the UI
@@ -57,6 +80,7 @@ export default function OutfitScreen() {
   const [showDetails, setShowDetails] = useState(false);
   const goBack = useGoBack();
   const router = useRouter();
+  const [linkedOpen, setLinkedOpen] = useState(false);
   const insets = useSafeAreaInsets();
 
   // Runs only after the isClosing=true render above has committed, so
@@ -69,14 +93,16 @@ export default function OutfitScreen() {
   }, [isClosing, goBack]);
 
   const goPrev = () => {
+    if (!hasPrev) return;
     direction.value = -1;
     setHasSwiped(true);
-    setIndex((i) => Math.max(0, i - 1));
+    setIndex(currentIndex - 1);
   };
   const goNext = () => {
+    if (!hasNext) return;
     direction.value = 1;
     setHasSwiped(true);
-    setIndex((i) => Math.min(outfit!.photos.length - 1, i + 1));
+    setIndex(currentIndex + 1);
   };
 
   const pushEntering = (values: EntryAnimationsValues) => {
@@ -144,7 +170,7 @@ export default function OutfitScreen() {
     };
   };
 
-  if (!outfit) {
+  if (!outfit || !current) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         {!isLoading && (
@@ -155,8 +181,6 @@ export default function OutfitScreen() {
       </SafeAreaView>
     );
   }
-
-  const photo = outfit.photos[index];
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -169,7 +193,7 @@ export default function OutfitScreen() {
           down. */}
       <LayoutAnimationConfig skipExiting={isClosing}>
         <Animated.View
-          key={index}
+          key={current.id}
           // Skipped entirely until the first swipe, so arriving on this screen
           // never shows the push.
           entering={hasSwiped ? pushEntering : undefined}
@@ -192,12 +216,8 @@ export default function OutfitScreen() {
               setPhotoRowRect({ top: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height });
             }}>
             <View style={styles.photoStage}>
-              <View style={styles.photoWrap}>
-                {photo ? (
-                  <Image source={photo} style={styles.photo} contentFit="cover" />
-                ) : (
-                  <View style={[styles.photo, styles.photoPlaceholder]} />
-                )}
+              <View style={[styles.photoWrap, { aspectRatio: outfit.aspect }]}>
+                <Image source={outfit.photo} style={styles.photo} contentFit={outfit.freeform ? 'contain' : 'cover'} />
               </View>
             </View>
           </View>
@@ -213,9 +233,9 @@ export default function OutfitScreen() {
             <IconToolbar
               icons={[
                 { name: 'info', onPress: () => setShowDetails((v) => !v) },
-                { name: 'link' },
+                { name: 'link', onPress: () => setLinkedOpen(true) },
                 // Opens the outfit in the editor's "home" step.
-                { name: 'edit', onPress: () => router.push({ pathname: '/log-outfit/edit', params: { id } }) },
+                { name: 'edit', onPress: () => router.push({ pathname: '/log-outfit/edit', params: { id: current.id } }) },
               ]}
               style={styles.toolbar}
             />
@@ -229,18 +249,24 @@ export default function OutfitScreen() {
           where they fall back to spanning the full screen. */}
       {photoRowRect && (
         <>
-          <Pressable
-            onPress={goPrev}
-            hitSlop={spacing.sm}
-            style={[styles.nav, styles.navLeft, photoRowRect]}>
-            <Icon name="chevron" rotation={90} />
-          </Pressable>
-          <Pressable
-            onPress={goNext}
-            hitSlop={spacing.sm}
-            style={[styles.nav, styles.navRight, photoRowRect]}>
-            <Icon name="chevron" rotation={270} />
-          </Pressable>
+          {hasPrev && (
+            <Pressable
+              onPress={goPrev}
+              hitSlop={spacing.sm}
+              style={[styles.nav, styles.navLeft, photoRowRect]}
+              accessibilityLabel="Previous outfit">
+              <Icon name="chevron" rotation={90} />
+            </Pressable>
+          )}
+          {hasNext && (
+            <Pressable
+              onPress={goNext}
+              hitSlop={spacing.sm}
+              style={[styles.nav, styles.navRight, photoRowRect]}
+              accessibilityLabel="Next outfit">
+              <Icon name="chevron" rotation={270} />
+            </Pressable>
+          )}
         </>
       )}
       {/* Its own top-level, high-zIndex container rather than living inside
@@ -252,6 +278,18 @@ export default function OutfitScreen() {
         style={[styles.closeButton, { top: insets.top + spacing.md }]}>
         <Icon name="close" size={12} />
       </Pressable>
+      {current && (
+        <LinkedOutfitsSheet
+          visible={linkedOpen}
+          onClose={() => setLinkedOpen(false)}
+          outfit={current}
+          allOutfits={allOutfits}
+          onOpenOutfit={(otherId) => {
+            setLinkedOpen(false);
+            router.push(`/outfit/${otherId}`);
+          }}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -303,15 +341,12 @@ const styles = StyleSheet.create({
   },
   photoWrap: {
     height: '100%',
-    aspectRatio: 161 / 595,
+    maxWidth: '100%',
     overflow: 'hidden',
   },
   photo: {
     width: '100%',
     height: '100%',
-  },
-  photoPlaceholder: {
-    backgroundColor: colors.background.blackOverlay,
   },
   notFound: {
     flex: 1,

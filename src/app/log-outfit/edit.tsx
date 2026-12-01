@@ -23,9 +23,11 @@ export default function EditOutfitLoader() {
   useEffect(() => {
     if (!outfit || started.current) return;
     started.current = true;
-    photoFromLink(outfit.photoUrl)
+    const tagId = EVENT_TYPES.find((tag) => outfit.tags.includes(tag.label))?.id ?? null;
+    // A freeform collage reopens as its canvas (its stored photo is just a
+    // snapshot of the arrangement); a model outfit needs its photo's shape.
+    (outfit.kind === 'freeform' ? Promise.resolve(null) : photoFromLink(outfit.photoUrl))
       .then((photo) => {
-        const tagId = EVENT_TYPES.find((tag) => outfit.tags.includes(tag.label))?.id ?? null;
         loadForEdit(outfit, photo, tagId);
         router.replace('/log-outfit/build');
       })

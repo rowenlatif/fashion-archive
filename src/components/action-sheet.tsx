@@ -10,22 +10,27 @@ export type ActionSheetProps = PropsWithChildren<{
   visible: boolean;
   onClose: () => void;
   title?: string;
-  // Called once the sheet has fully animated away — the safe point to present
-  // something else (camera, photo picker, another sheet).
-  onDismissed?: () => void;
 }>;
+
+// The sheet's fade-out takes ~300ms. iOS can't present anything new (camera,
+// photo picker, another sheet) until it's gone, so actions chosen from a sheet
+// wait this long after closing it.
+const SHEET_CLOSE_MS = 400;
+
+export function runAfterSheetCloses(run: () => void) {
+  setTimeout(run, SHEET_CLOSE_MS);
+}
 
 // Generic modal presentation for a bottom sheet — handles the backdrop and
 // slide-up mechanics; content (chip pickers, calendars, option lists) is
 // supplied by the caller.
-export function ActionSheet({ visible, onClose, title, onDismissed, children }: ActionSheetProps) {
+export function ActionSheet({ visible, onClose, title, children }: ActionSheetProps) {
   return (
     <Modal
       visible={visible}
       transparent
       animationType="fade"
       onRequestClose={onClose}
-      onDismiss={onDismissed}
       statusBarTranslucent>
       {/* Keeps text fields inside the sheet above the keyboard. */}
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

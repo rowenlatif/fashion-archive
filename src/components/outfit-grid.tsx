@@ -5,14 +5,15 @@ import { spacing } from '@/theme';
 
 export type OutfitGridProps = {
   images: (ImageSource | number)[];
-  // Demo-only wiring: every tile opens the same mock outfit for now — see
-  // src/app/outfit/[id].tsx. Replace once tiles carry a real outfit id.
+  // Per image: 'cover' fills the tall tile (model photos, the default);
+  // 'contain' shows the whole image (freeform collages).
+  fits?: ('cover' | 'contain')[];
   onPressImage?: (index: number) => void;
 };
 
 const COLUMNS = 3;
 
-export function OutfitGrid({ images, onPressImage }: OutfitGridProps) {
+export function OutfitGrid({ images, fits, onPressImage }: OutfitGridProps) {
   const rows: OutfitGridProps['images'][] = [];
   for (let i = 0; i < images.length; i += COLUMNS) {
     rows.push(images.slice(i, i + COLUMNS));
@@ -29,7 +30,7 @@ export function OutfitGrid({ images, onPressImage }: OutfitGridProps) {
                 key={c}
                 style={styles.tile}
                 onPress={onPressImage && (() => onPressImage(index))}>
-                <Image source={image} style={styles.image} contentFit="cover" />
+                <Image source={image} style={styles.image} contentFit={fits?.[index] ?? 'cover'} />
               </Pressable>
             );
           })}

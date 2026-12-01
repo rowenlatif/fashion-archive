@@ -1,4 +1,5 @@
 import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif';
+import { ReenieBeanie_400Regular } from '@expo-google-fonts/reenie-beanie';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
@@ -18,7 +19,9 @@ export default function TabLayout() {
   const colorScheme = useColorScheme();
   const [fontsLoaded] = useFonts({
     InstrumentSerif_400Regular,
+    ReenieBeanie_400Regular,
     'Satoshi-Regular': require('../../assets/fonts/Satoshi-Regular.otf'),
+    'Satoshi-Bold': require('../../assets/fonts/Satoshi-Bold.otf'),
   });
   const { session, isLoading: sessionLoading } = useSession();
 

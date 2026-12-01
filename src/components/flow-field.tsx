@@ -10,7 +10,7 @@ import { colors, spacing, typography } from '@/theme';
 // underneath. Text rows are typed into directly; select rows expand their
 // options in place below the row, and the hairline moves down beneath them.
 
-type FlowTextFieldProps = Pick<TextInputProps, 'value' | 'onChangeText' | 'autoCapitalize'> & {
+type FlowTextFieldProps = Pick<TextInputProps, 'value' | 'onChangeText' | 'autoCapitalize' | 'keyboardType'> & {
   icon: IconName;
   placeholder: string;
 };

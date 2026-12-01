@@ -24,9 +24,25 @@ export type ClothingItem = {
   category: ItemCategory;
   brand: string | null;
   color: string;
+  // Optional price paid, in dollars.
+  price: number | null;
   imageUrl: string;
   // Phase 2 (background-removed variant) — unused in Phase 1.
   cutoutImageUrl: string | null;
+};
+
+// Where a piece was dragged to in the editor, relative to its default spot —
+// fractions of the canvas/photo height, so it survives size changes.
+export type PieceOffset = { x: number; y: number };
+
+// 'model': pieces float beside a full-body photo. 'freeform': a collage of
+// pieces on a blank canvas (photoUrl is then a snapshot of the arrangement).
+export type OutfitKind = 'model' | 'freeform';
+
+export type OutfitLayout = {
+  // Freeform only: the canvas's width / height when arranged.
+  canvasAspect?: number;
+  offsets: Record<string, PieceOffset>;
 };
 
 export type Outfit = {
@@ -36,6 +52,8 @@ export type Outfit = {
   photoUrl: string;
   tags: string[];
   items: ClothingItem[];
+  kind: OutfitKind;
+  layout: OutfitLayout | null;
   // Phase 2 (AI-generated composite) — unused in Phase 1.
   compositeImageUrl: string | null;
 };

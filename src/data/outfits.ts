@@ -5,22 +5,24 @@ import { useMemo } from 'react';
 import { toClothingItems, type ItemRow } from '@/data/items';
 import { resolveImageUrl, resolveImageUrls, uploadImage } from '@/data/storage';
 import { supabase } from '@/lib/supabase';
-import type { ClothingItem, Outfit } from '@/types/domain';
+import type { ClothingItem, Outfit, OutfitKind, OutfitLayout } from '@/types/domain';
 
-type OutfitRow = {
+export type OutfitRow = {
   id: string;
   title: string | null;
   worn_date: string;
   photo_path: string;
   composite_image_path: string | null;
+  kind: OutfitKind;
+  layout: OutfitLayout | null;
   outfit_tags: { tags: { label: string } | null }[];
   outfit_items: { items: ItemRow | null }[];
 };
 
-const OUTFIT_COLUMNS = `
-  id, title, worn_date, photo_path, composite_image_path,
+export const OUTFIT_COLUMNS = `
+  id, title, worn_date, photo_path, composite_image_path, kind, layout,
   outfit_tags(tags(label)),
-  outfit_items(items(id, title, category, brand, color, image_path, cutout_image_path))
+  outfit_items(items(id, title, category, brand, color, price, image_path, cutout_image_path))
 `;
 
 function itemRowsOf(row: OutfitRow): ItemRow[] {
@@ -47,6 +49,8 @@ async function mapOutfitRow(row: OutfitRow): Promise<Outfit> {
     compositeImageUrl,
     tags: tagsOf(row),
     items,
+    kind: row.kind,
+    layout: row.layout,
   };
 }
 
@@ -56,8 +60,12 @@ async function fetchOutfits(): Promise<Outfit[]> {
     .select(OUTFIT_COLUMNS)
     .order('worn_date', { ascending: false });
   if (error) throw error;
-  const rows = data as unknown as OutfitRow[];
+  return toOutfits(data as unknown as OutfitRow[]);
+}
 
+// Maps outfit rows (selected with OUTFIT_COLUMNS) to Outfits — shared with
+// posts, which embed their outfits the same way.
+export async function toOutfits(rows: OutfitRow[]): Promise<Outfit[]> {
   // Batched across every outfit's photo/composite in one signing request,
   // rather than per-outfit round trips.
   const photoPaths = new Set<string>();
@@ -78,6 +86,8 @@ async function fetchOutfits(): Promise<Outfit[]> {
     compositeImageUrl: row.composite_image_path ? (photoUrls[row.composite_image_path] ?? null) : null,
     tags: tagsOf(row),
     items: itemsByOutfit[i],
+    kind: row.kind,
+    layout: row.layout,
   }));
 }
 
@@ -99,47 +109,14 @@ export function useOutfit(id: string | undefined) {
   });
 }
 
-const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-const MONTHS = [
-  'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
-];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-// Matches the mock data's manually-uppercased "FRI, 18 MAY 2026" format —
-// Text has no textTransform applied, so this must be uppercase already.
+// "Sat, Feb 7 2026" — sentence case, per the Figma linked-outfit cards.
 export function formatOutfitDate(isoDate: string): string {
   const [year, month, day] = isoDate.split('-').map(Number);
   const date = new Date(year, month - 1, day);
-  return `${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
-}
-
-export type OutfitDetail = {
-  title: string;
-  time: string;
-  category: string;
-  photos: (ImageSource | null)[];
-  items: { image: ImageSource; label: string }[];
-};
-
-// Shapes a full Outfit into exactly the props outfit/[id].tsx already
-// destructures, so the screen's animation/gesture code needs no changes.
-export function useOutfitDetail(id: string | undefined) {
-  const { data, isLoading } = useOutfit(id);
-
-  const detail = useMemo<OutfitDetail | null>(() => {
-    if (!data) return null;
-    return {
-      title: data.title ?? '',
-      time: formatOutfitDate(data.wornDate),
-      category: data.tags[0]?.toUpperCase() ?? '',
-      photos: [{ uri: data.photoUrl }, data.compositeImageUrl ? { uri: data.compositeImageUrl } : null],
-      items: data.items.map((item) => ({
-        image: { uri: item.cutoutImageUrl ?? item.imageUrl },
-        label: item.title,
-      })),
-    };
-  }, [data]);
-
-  return { data: detail, isLoading };
+  return `${WEEKDAYS[date.getDay()]}, ${MONTHS[date.getMonth()]} ${date.getDate()} ${date.getFullYear()}`;
 }
 
 export function useMostWornItems(outfits: Outfit[] | undefined, limit = 2) {
@@ -165,11 +142,14 @@ export function useMostWornItems(outfits: Outfit[] | undefined, limit = 2) {
 }
 
 export type CreateOutfitInput = {
+  // The model photo, or for freeform a snapshot of the arranged collage.
   photoUri: string;
   wornDate: string; // ISO date, YYYY-MM-DD
   title: string;
   tagId: string;
   itemIds: string[];
+  kind: OutfitKind;
+  layout: OutfitLayout;
 };
 
 async function createOutfit(input: CreateOutfitInput): Promise<Outfit> {
@@ -182,7 +162,14 @@ async function createOutfit(input: CreateOutfitInput): Promise<Outfit> {
 
   const { data: outfitRow, error } = await supabase
     .from('outfits')
-    .insert({ user_id: user.id, title: input.title, photo_path: photoPath, worn_date: input.wornDate })
+    .insert({
+      user_id: user.id,
+      title: input.title,
+      photo_path: photoPath,
+      worn_date: input.wornDate,
+      kind: input.kind,
+      layout: input.layout,
+    })
     .select('id')
     .single();
   if (error) throw error;
@@ -222,15 +209,36 @@ export type UpdateOutfitInput = {
   title: string;
   tagId: string;
   itemIds: string[];
+  layout: OutfitLayout;
+  // Freeform only: a fresh snapshot of the re-arranged collage. Model photos
+  // aren't changed when editing.
+  photoUri?: string;
 };
 
-// Edits an existing outfit's details and pieces. The photo stays as it was.
+// Edits an existing outfit's details, pieces and arrangement.
 async function updateOutfit(input: UpdateOutfitInput): Promise<void> {
-  const { error } = await supabase
-    .from('outfits')
-    .update({ title: input.title, worn_date: input.wornDate, updated_at: new Date().toISOString() })
-    .eq('id', input.id);
+  const changes: Record<string, unknown> = {
+    title: input.title,
+    worn_date: input.wornDate,
+    layout: input.layout,
+    updated_at: new Date().toISOString(),
+  };
+
+  let oldPhotoPath: string | null = null;
+  if (input.photoUri) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error('Not signed in');
+    const { data: current } = await supabase.from('outfits').select('photo_path').eq('id', input.id).single();
+    oldPhotoPath = (current?.photo_path as string | undefined) ?? null;
+    changes.photo_path = await uploadImage('outfit-photos', user.id, input.photoUri);
+  }
+
+  const { error } = await supabase.from('outfits').update(changes).eq('id', input.id);
   if (error) throw error;
+  // Best effort: drop the replaced snapshot.
+  if (oldPhotoPath) await supabase.storage.from('outfit-photos').remove([oldPhotoPath]);
 
   // Replace the item and tag links wholesale — simpler than diffing, and the
   // link tables hold nothing but the pairs themselves.
