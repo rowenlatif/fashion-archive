@@ -1,24 +1,40 @@
 import * as ImagePicker from 'expo-image-picker';
 
-export type PickedImage = { uri: string };
+export type PickedImage = { uri: string; width: number; height: number };
+
+export type PickOptions = {
+  // Keep the original file untouched (no JPEG re-encode) — item photos are
+  // background-removed PNGs, and re-encoding would flatten the transparency.
+  preserveOriginal?: boolean;
+};
+
+function launchOptions({ preserveOriginal }: PickOptions = {}): ImagePicker.ImagePickerOptions {
+  return preserveOriginal
+    ? {
+        mediaTypes: ['images'],
+        quality: 1,
+        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
+      }
+    : { mediaTypes: ['images'], quality: 0.8 };
+}
+
+function toPicked(result: ImagePicker.ImagePickerResult): PickedImage | null {
+  if (result.canceled) return null;
+  const asset = result.assets[0];
+  return { uri: asset.uri, width: asset.width, height: asset.height };
+}
 
 export function useImagePicker() {
-  async function pickFromLibrary(): Promise<PickedImage | null> {
+  async function pickFromLibrary(options?: PickOptions): Promise<PickedImage | null> {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) return null;
-
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-    if (result.canceled) return null;
-    return { uri: result.assets[0].uri };
+    return toPicked(await ImagePicker.launchImageLibraryAsync(launchOptions(options)));
   }
 
-  async function takePhoto(): Promise<PickedImage | null> {
+  async function takePhoto(options?: PickOptions): Promise<PickedImage | null> {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) return null;
-
-    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 });
-    if (result.canceled) return null;
-    return { uri: result.assets[0].uri };
+    return toPicked(await ImagePicker.launchCameraAsync(launchOptions(options)));
   }
 
   return { pickFromLibrary, takePhoto };

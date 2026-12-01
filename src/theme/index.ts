@@ -3,16 +3,24 @@ export const colors = {
     black: '#000000',
     white: '#FFFFFF',
     gray: '#9B9B9B',
+    // Disabled CTA label (Figma "Add to outfit").
+    lightGray: '#DEDEDE',
+    // Destructive actions ("Delete").
+    red: '#D0312D',
   },
   background: {
     white: '#FFFFFF',
     black: '#000000',
     blackOverlay: 'rgba(0, 0, 0, 0.2)',
+    // Search bar fill.
+    gray50: '#F8F8F8',
   },
   button: {
     black: '#000000',
     white90: 'rgba(255, 255, 255, 0.9)',
     white65: 'rgba(255, 255, 255, 0.65)',
+    // Disabled full-width CTA.
+    gray: '#7F7F7F',
   },
   icons: {
     black: '#000000',
@@ -21,6 +29,14 @@ export const colors = {
   stroke: {
     gray200: '#E0E0E0',
     gray100: '#E7E7E7',
+    // Photo-library toolbar underline.
+    gray150: '#D9D9DD',
+    // Item-list card dividers.
+    gray300: '#B6B6B6',
+  },
+  // The one restrained accent: "selected" check on item cards.
+  accent: {
+    green: '#CDEBD3',
   },
 } as const;
 
@@ -85,6 +101,14 @@ export const typography = {
     letterSpacing: 0,
     color: colors.text.gray,
   },
+  // Labels and form rows in the logging flow.
+  satoshiLabel: {
+    fontFamily: 'Satoshi-Regular',
+    fontSize: 14,
+    lineHeight: 18.2,
+    fontWeight: '400',
+    letterSpacing: 0,
+  },
   ibmMicro: {
     fontFamily: 'Satoshi-Regular',
     fontSize: 8,
@@ -115,6 +139,9 @@ export const spacing = {
   // the calendar and "most worn" list. Falls between lg and xl, not yet
   // folded into a named step.
   tight: 20,
+  // Left/right screen margin for full-page forms (Log an Outfit, Catalog an
+  // Item). Header and content share it so their edges line up.
+  gutter: 20,
 } as const;
 
 export type Spacing = typeof spacing;
@@ -138,6 +165,13 @@ export const shadows = {
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.17,
     shadowRadius: 9,
+  },
+  // Home "+" button — a soft lift, lighter than the panel shadow.
+  fab: {
+    shadowColor: colors.text.black,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
   },
   panel: {
     shadowColor: colors.text.black,

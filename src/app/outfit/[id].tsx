@@ -18,6 +18,7 @@ import { OutfitDetailsCard } from '@/components/outfit-details-card';
 import { OutfitTitleBlock } from '@/components/outfit-title-block';
 import { Text } from '@/components/text';
 import { useOutfitDetail } from '@/data/outfits';
+import { useGoBack } from '@/hooks/use-go-back';
 import { colors, spacing } from '@/theme';
 
 const PUSH_DURATION = 340;
@@ -54,6 +55,7 @@ export default function OutfitScreen() {
   // Toggled by the toolbar's info icon — shows the outfit details panel and
   // shrinks the photo to make room for it.
   const [showDetails, setShowDetails] = useState(false);
+  const goBack = useGoBack();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -62,9 +64,9 @@ export default function OutfitScreen() {
   // by the time this view actually leaves the tree.
   useEffect(() => {
     if (isClosing) {
-      router.back();
+      goBack();
     }
-  }, [isClosing, router]);
+  }, [isClosing, goBack]);
 
   const goPrev = () => {
     direction.value = -1;
@@ -212,7 +214,8 @@ export default function OutfitScreen() {
               icons={[
                 { name: 'info', onPress: () => setShowDetails((v) => !v) },
                 { name: 'link' },
-                { name: 'edit' },
+                // Opens the outfit in the editor's "home" step.
+                { name: 'edit', onPress: () => router.push({ pathname: '/log-outfit/edit', params: { id } }) },
               ]}
               style={styles.toolbar}
             />

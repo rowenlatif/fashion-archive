@@ -28,7 +28,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.button.white90,
-    ...shadows.panel,
+    ...shadows.fab,
   },
   clip: {
     position: 'absolute',

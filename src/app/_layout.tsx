@@ -3,7 +3,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StyleSheet, useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { useSession } from '@/hooks/use-session';
@@ -26,18 +27,26 @@ export default function TabLayout() {
   }
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <AnimatedSplashOverlay />
-        {session ? (
-          // Bottom tab bar (Home/Explore) is disabled for now — swap back to <AppTabs /> when it's ready.
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="catalog-item-modal" options={{ presentation: 'modal' }} />
-          </Stack>
-        ) : (
-          <LoginScreen />
-        )}
-      </ThemeProvider>
-    </QueryClientProvider>
+    // Gesture root: needed for swipe actions (item rows in the logging flow).
+    <GestureHandlerRootView style={styles.root}>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+          <AnimatedSplashOverlay />
+          {session ? (
+            // Tabs (Library/Feed/Search/Events/Profile) live in the (tabs) group; screens
+            // pushed from here (log-outfit, outfit/[id], …) cover the tab bar.
+            <Stack screenOptions={{ headerShown: false }} />
+          ) : (
+            <LoginScreen />
+          )}
+        </ThemeProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+});

@@ -9,4 +9,6 @@ export const EVENT_TYPES = [
   { id: '4b8509cb-1def-427c-a0b7-80bc27058618', label: 'Formal' },
   { id: 'd23af9aa-3f46-4caf-8fb0-9f28785c463b', label: 'Home' },
   { id: '68b5329c-274e-456a-b753-31211475d82a', label: 'Gym' },
+  // Seeded by 0006_logging_flow_v2.sql.
+  { id: '024bcbf6-8f24-4115-8be1-01c1adeb3ff3', label: 'Lounge' },
 ];

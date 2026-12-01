@@ -4,13 +4,22 @@ const SIGNED_URL_EXPIRES_IN_SECONDS = 60 * 60;
 
 const isAbsoluteUrl = (value: string) => /^https?:\/\//.test(value);
 
-// Uploads a local file and returns the storage PATH (not a URL) — buckets
-// are private, so the path is what gets stored in the DB and resolved to a
-// signed URL later, on read.
-export async function uploadImage(bucket: string, path: string, localUri: string): Promise<string> {
+const EXTENSION_BY_TYPE: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/heic': 'heic',
+  'image/webp': 'webp',
+};
+
+// Uploads a local file under the user's folder and returns the storage PATH
+// (not a URL) — buckets are private, so the path is what gets stored in the
+// DB and resolved to a signed URL later, on read. The file's own type is kept,
+// so a background-removed PNG stays transparent.
+export async function uploadImage(bucket: string, userId: string, localUri: string): Promise<string> {
   const response = await fetch(localUri);
   const arrayBuffer = await response.arrayBuffer();
-  const contentType = response.headers.get('content-type') ?? 'image/jpeg';
+  const contentType = response.headers.get('content-type') ?? guessContentType(localUri);
+  const path = randomStoragePath(userId, EXTENSION_BY_TYPE[contentType] ?? 'jpg');
 
   const { error } = await supabase.storage.from(bucket).upload(path, arrayBuffer, {
     contentType,
@@ -21,7 +30,13 @@ export async function uploadImage(bucket: string, path: string, localUri: string
   return path;
 }
 
-export function randomStoragePath(userId: string, extension = 'jpg'): string {
+function guessContentType(uri: string): string {
+  const ext = uri.split('?')[0].split('.').pop()?.toLowerCase();
+  const match = Object.entries(EXTENSION_BY_TYPE).find(([, e]) => e === ext || (ext === 'jpeg' && e === 'jpg'));
+  return match?.[0] ?? 'image/jpeg';
+}
+
+function randomStoragePath(userId: string, extension: string): string {
   const token = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   return `${userId}/${token}.${extension}`;
 }

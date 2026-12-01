@@ -1,157 +1,142 @@
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionSheet } from '@/components/action-sheet';
 import { Button } from '@/components/button';
-import { ExpandableChipField } from '@/components/expandable-chip-field';
-import { FormField } from '@/components/form-field';
-import { GlassSurface } from '@/components/glass-surface';
+import { CategoryChips } from '@/components/category-chips';
+import { FlowTextField } from '@/components/flow-field';
+import { FlowHeader } from '@/components/flow-header';
 import { Icon } from '@/components/icon';
+import { EMPTY_ITEM_FORM, isItemFormComplete, ItemForm } from '@/components/item-form';
 import { Text } from '@/components/text';
-import { ITEM_COLORS } from '@/data/color-swatches';
 import { useCreateItem } from '@/data/items';
+import { useGoBack } from '@/hooks/use-go-back';
 import { useImagePicker } from '@/hooks/use-image-picker';
-import { colors, spacing } from '@/theme';
-import { ITEM_CATEGORIES, type ImageSourceKind, type ItemCategory } from '@/types/domain';
+import { errorMessage } from '@/lib/error-message';
+import { colors, gradients, spacing } from '@/theme';
+import type { ImageSourceKind, ItemCategory } from '@/types/domain';
 
-function categoryLabel(category: ItemCategory): string {
-  return category.charAt(0).toUpperCase() + category.slice(1);
-}
+const CTA_SPACE = 43 + spacing.lg * 2;
 
+// The short version of logging: add one piece to the wardrobe without building
+// an outfit — photo, category, then the same title / brand / color fields as
+// the "Add new" sheet in the logging flow.
 export default function CatalogItemScreen() {
-  const router = useRouter();
+  const goBack = useGoBack();
+  const insets = useSafeAreaInsets();
   const { pickFromLibrary, takePhoto } = useImagePicker();
   const createItem = useCreateItem();
 
-  const [title, setTitle] = useState('');
+  const [image, setImage] = useState<{ kind: ImageSourceKind; uri: string } | null>(null);
+  const [linkMode, setLinkMode] = useState(false);
+  const [sourceSheet, setSourceSheet] = useState(false);
   const [category, setCategory] = useState<ItemCategory | null>(null);
-  const [color, setColor] = useState<string | null>(null);
-  const [imageKind, setImageKind] = useState<ImageSourceKind | null>(null);
-  const [imageUri, setImageUri] = useState('');
+  const [values, setValues] = useState(EMPTY_ITEM_FORM);
   const [error, setError] = useState<string | null>(null);
 
-  const [photoSheetVisible, setPhotoSheetVisible] = useState(false);
+  const canSave = image !== null && category !== null && isItemFormComplete(values);
 
-  const previewUri = imageUri.trim();
-  const canSave = Boolean(title.trim() && category && color && imageKind && previewUri);
-
-  const onPickLibrary = async () => {
-    setPhotoSheetVisible(false);
-    const result = await pickFromLibrary();
-    if (!result) return;
-    setImageKind('upload');
-    setImageUri(result.uri);
-  };
-
-  const onTakePhoto = async () => {
-    setPhotoSheetVisible(false);
-    const result = await takePhoto();
-    if (!result) return;
-    setImageKind('camera');
-    setImageUri(result.uri);
-  };
-
-  const onPasteLink = () => {
-    setPhotoSheetVisible(false);
-    setImageKind('link');
+  const choose = async (source: 'library' | 'camera' | 'link') => {
+    setSourceSheet(false);
+    if (source === 'link') {
+      setLinkMode(true);
+      setImage(null);
+      return;
+    }
+    // Keep the original file so a background-removed PNG stays transparent.
+    const picked =
+      source === 'library' ? await pickFromLibrary({ preserveOriginal: true }) : await takePhoto({ preserveOriginal: true });
+    if (picked) {
+      setLinkMode(false);
+      setImage({ kind: source === 'library' ? 'upload' : 'camera', uri: picked.uri });
+    }
   };
 
   const onSave = async () => {
-    if (!canSave || !category || !color || !imageKind) return;
+    if (!canSave) return;
     setError(null);
     try {
       await createItem.mutateAsync({
-        title: title.trim(),
+        title: values.title.trim(),
+        brand: values.brand.trim(),
+        color: values.color!,
         category,
-        color,
-        image: { kind: imageKind, uri: previewUri },
+        image,
       });
-      router.back();
+      goBack();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong saving this item.');
+      setError(errorMessage(e, 'Something went wrong saving this item.'));
     }
   };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={spacing.sm}>
-          <Icon name="close" size={12} />
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + CTA_SPACE }]}
+        keyboardShouldPersistTaps="handled">
+        <FlowHeader title="Catalog an Item" onBack={goBack} />
+
+        <Pressable style={styles.photo} onPress={() => setSourceSheet(true)} accessibilityLabel="Add item photo">
+          {image ? (
+            <Image source={{ uri: image.uri }} style={styles.fill} contentFit="contain" />
+          ) : (
+            <LinearGradient
+              colors={gradients.grayGlass.colors}
+              start={gradients.grayGlass.start}
+              end={gradients.grayGlass.end}
+              style={[styles.fill, styles.placeholder]}>
+              <Icon name="plus" size={20} />
+              <Text variant="label">Add item photo</Text>
+            </LinearGradient>
+          )}
         </Pressable>
-        <Text variant="body">Catalog an Item</Text>
-        <View style={styles.headerSpacer} />
-      </View>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Pressable style={styles.previewWrap} onPress={() => setPhotoSheetVisible(true)}>
-          <GlassSurface shadow="none" radius={spacing.sm} style={styles.previewGlass} contentStyle={styles.previewFill}>
-            {previewUri ? (
-              <Image source={{ uri: previewUri }} style={styles.preview} contentFit="contain" />
-            ) : (
-              <View style={styles.previewPlaceholder}>
-                <Icon name="plus" size={20} />
-                <Text variant="satoshiBody" color="black">
-                  Add Image
-                </Text>
-              </View>
-            )}
-          </GlassSurface>
-        </Pressable>
-        {imageKind === 'link' && (
-          <FormField
-            label="IMAGE URL"
-            icon="link"
-            value={imageUri}
-            onChangeText={setImageUri}
-            autoCapitalize="none"
-            keyboardType="url"
-            placeholder="https://…"
-          />
-        )}
 
-        <FormField label="TITLE" icon="edit" value={title} onChangeText={setTitle} placeholder="Name this item" />
+        <CategoryChips selected={category} onPress={setCategory} />
 
-        <ExpandableChipField
-          label="COLOR"
-          icon="grid"
-          options={ITEM_COLORS.map((c) => ({ value: c.label, label: c.label, dot: c.dot }))}
-          value={color}
-          onChange={setColor}
-        />
-
-        <ExpandableChipField
-          label="CATEGORY"
-          icon="category"
-          options={ITEM_CATEGORIES.map((c) => ({ value: c, label: categoryLabel(c) }))}
-          value={category}
-          onChange={setCategory}
-        />
+        <View style={styles.fields}>
+          {linkMode && (
+            <FlowTextField
+              icon="link"
+              placeholder="Paste an image link"
+              value={image?.kind === 'link' ? image.uri : ''}
+              onChangeText={(uri) => setImage(uri.trim() ? { kind: 'link', uri: uri.trim() } : null)}
+              autoCapitalize="none"
+            />
+          )}
+          <ItemForm category={category} values={values} onChange={setValues} />
+        </View>
 
         {error && (
-          <Text variant="caption" color="gray">
+          <Text variant="caption" color="gray" style={styles.fields}>
             {error}
           </Text>
         )}
+      </ScrollView>
 
+      <View style={[styles.cta, { bottom: insets.bottom + spacing.lg }]}>
         <Button
-          label={createItem.isPending ? 'Saving…' : 'Save Item'}
+          label={createItem.isPending ? 'Saving…' : 'Add to wardrobe'}
+          size="large"
           onPress={onSave}
           disabled={!canSave || createItem.isPending}
         />
-      </ScrollView>
+      </View>
 
-      <ActionSheet visible={photoSheetVisible} onClose={() => setPhotoSheetVisible(false)} title="ADD IMAGE">
-        <Pressable style={styles.sheetOption} onPress={onPickLibrary}>
-          <Text variant="satoshiBody">Photo Library</Text>
-        </Pressable>
-        <Pressable style={styles.sheetOption} onPress={onTakePhoto}>
-          <Text variant="satoshiBody">Take Photo</Text>
-        </Pressable>
-        <Pressable style={styles.sheetOption} onPress={onPasteLink}>
-          <Text variant="satoshiBody">Paste a Link</Text>
-        </Pressable>
+      <ActionSheet visible={sourceSheet} onClose={() => setSourceSheet(false)} title="ADD PHOTO">
+        {(
+          [
+            ['library', 'Photo Library'],
+            ['camera', 'Take Photo'],
+            ['link', 'Paste a Link'],
+          ] as const
+        ).map(([source, label]) => (
+          <Pressable key={source} style={styles.sheetOption} onPress={() => choose(source)}>
+            <Text variant="label">{label}</Text>
+          </Pressable>
+        ))}
       </ActionSheet>
     </SafeAreaView>
   );
@@ -162,42 +147,30 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background.white,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.lg,
-  },
-  headerSpacer: {
-    width: 12,
-  },
   content: {
-    paddingHorizontal: spacing.xxl,
-    paddingBottom: spacing.xxxl,
-    gap: spacing.xxl,
+    gap: spacing.tight,
+    paddingTop: spacing.md,
   },
-  previewWrap: {
+  photo: {
     alignSelf: 'center',
-    width: 160,
-    height: 160,
+    width: 177,
+    height: 203,
   },
-  previewGlass: {
+  fill: {
     flex: 1,
   },
-  previewFill: {
-    flex: 1,
-  },
-  previewPlaceholder: {
-    flex: 1,
+  placeholder: {
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
   },
-  preview: {
-    width: '100%',
-    height: '100%',
+  fields: {
+    paddingHorizontal: spacing.xl,
+  },
+  cta: {
+    position: 'absolute',
+    left: 22,
+    right: 22,
   },
   sheetOption: {
     alignItems: 'center',

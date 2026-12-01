@@ -2,17 +2,20 @@ import type { ImageSource } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
 import { BottomBlur } from '@/components/bottom-blur';
 import { CalendarView } from '@/components/calendar-view';
 import { Fab } from '@/components/fab';
 import { FabMenu } from '@/components/fab-menu';
+import { useTabBarInset } from '@/components/glass-tab-bar';
 import { MostWornCard } from '@/components/most-worn-card';
 import { OutfitGrid } from '@/components/outfit-grid';
+import { SourceSheet } from '@/components/source-sheet';
 import type { ViewToggleValue } from '@/components/view-toggle';
 import { useMostWornItems, useOutfits } from '@/data/outfits';
+import { useImagePicker } from '@/hooks/use-image-picker';
 import { colors, spacing } from '@/theme';
 
 const MONTH_NAMES = [
@@ -25,9 +28,13 @@ type MonthDay = { date: number; image?: ImageSource; outfitId?: string } | null;
 export default function HomeScreen() {
   const [view, setView] = useState<ViewToggleValue>('grid');
   const [menuOpen, setMenuOpen] = useState(false);
-  // No bottom tab bar is rendered yet, so this only needs to clear the
-  // home-indicator safe area — revisit once <AppTabs /> is back.
-  const insets = useSafeAreaInsets();
+  // "Log an Outfit" first asks where the photo comes from. The sheet opens only
+  // once the + menu has fully closed (two modals can't overlap on iOS).
+  const [sourcePending, setSourcePending] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const { takePhoto } = useImagePicker();
+  // Space taken by the floating glass tab bar (includes the home indicator).
+  const tabBarInset = useTabBarInset();
   const router = useRouter();
   const { data: outfits = [] } = useOutfits();
 
@@ -71,7 +78,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xxxl }]}>
+        contentContainerStyle={[styles.content, { paddingBottom: tabBarInset + spacing.xxxl }]}>
         <AppHeader value={view} onChange={setView} />
         {view === 'grid' ? (
           <View style={styles.gridWrap}>
@@ -101,14 +108,36 @@ export default function HomeScreen() {
         )}
       </ScrollView>
       <BottomBlur />
-      <View style={[styles.fabWrap, { bottom: insets.bottom + spacing.lg }]}>
+      <View style={[styles.fabWrap, { bottom: tabBarInset + spacing.lg }]}>
         <Fab onPress={() => setMenuOpen(true)} />
       </View>
       <FabMenu
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
-        onLogOutfit={() => router.push('/log-outfit')}
+        onLogOutfit={() => setSourcePending(true)}
         onCatalogItem={() => router.push('/catalog-item')}
+        onDismissed={() => {
+          if (sourcePending) {
+            setSourcePending(false);
+            setSourceOpen(true);
+          }
+        }}
+      />
+      <SourceSheet
+        visible={sourceOpen}
+        action="Log an outfit"
+        onClose={() => setSourceOpen(false)}
+        onPhotos={() => router.push('/log-outfit')}
+        onScan={async () => {
+          const photo = await takePhoto();
+          if (photo) {
+            router.push({
+              pathname: '/log-outfit',
+              params: { source: 'camera', uri: photo.uri, width: String(photo.width) },
+            });
+          }
+        }}
+        onLink={(url) => router.push({ pathname: '/log-outfit', params: { source: 'link', uri: url } })}
       />
     </SafeAreaView>
   );

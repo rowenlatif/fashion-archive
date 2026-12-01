@@ -43,6 +43,16 @@
           "photosPermission": "Fashion Archive needs photo library access to catalog items and log outfits.",
           "cameraPermission": "Fashion Archive needs camera access to photograph items and outfits."
         }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Fashion Archive shows your photo library so you can pick your outfit photo.",
+          "savePhotosPermission": false,
+          "granularPermissions": [
+            "photo"
+          ]
+        }
       ]
     ],
     "experiments": {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   runOnJS,
@@ -10,20 +10,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassSurface } from '@/components/glass-surface';
 import { Icon, type IconName } from '@/components/icon';
-import { Rule } from '@/components/rule';
 import { Text } from '@/components/text';
-import { colors, spacing } from '@/theme';
+import { colors, shadows, spacing } from '@/theme';
 
 export type FabMenuProps = {
   visible: boolean;
   onClose: () => void;
   onLogOutfit: () => void;
   onCatalogItem: () => void;
+  // Fires once the close animation has finished and the menu's modal is gone —
+  // the safe moment to present another sheet.
+  onDismissed?: () => void;
 };
 
 const SPRING = { damping: 30, stiffness: 160, overshootClamping: true };
 
-export function FabMenu({ visible, onClose, onLogOutfit, onCatalogItem }: FabMenuProps) {
+export function FabMenu({ visible, onClose, onLogOutfit, onCatalogItem, onDismissed }: FabMenuProps) {
   const [mounted, setMounted] = useState(visible);
   const progress = useSharedValue(visible ? 1 : 0);
   const insets = useSafeAreaInsets();
@@ -35,9 +37,18 @@ export function FabMenu({ visible, onClose, onLogOutfit, onCatalogItem }: FabMen
     setMounted(true);
   }
 
+  const dismissedRef = useRef(onDismissed);
   useEffect(() => {
+    dismissedRef.current = onDismissed;
+  }, [onDismissed]);
+
+  useEffect(() => {
+    const hide = () => {
+      setMounted(false);
+      dismissedRef.current?.();
+    };
     progress.value = withSpring(visible ? 1 : 0, SPRING, (finished) => {
-      if (finished && !visible) runOnJS(setMounted)(false);
+      if (finished && !visible) runOnJS(hide)();
     });
   }, [visible, progress]);
 
@@ -65,11 +76,12 @@ export function FabMenu({ visible, onClose, onLogOutfit, onCatalogItem }: FabMen
       <Animated.View
         style={[styles.sheetWrap, { paddingBottom: insets.bottom + spacing.lg }, sheetStyle]}
         pointerEvents="box-none">
-        <GlassSurface shadow="panel" radius={spacing.xl} contentStyle={styles.content}>
+        <GlassSurface shadow="panel" radius={spacing.xl} style={styles.surface} contentStyle={styles.content}>
           <View style={styles.handle} />
-          <FabMenuOption icon="calendar" label="Log an Outfit" onPress={() => select(onLogOutfit)} />
-          <Rule style={styles.divider} />
-          <FabMenuOption icon="category" label="Catalog an Item" onPress={() => select(onCatalogItem)} />
+          <View style={styles.options}>
+            <FabMenuOption icon="calendar" label="Log an Outfit" onPress={() => select(onLogOutfit)} />
+            <FabMenuOption icon="hanger" label="Catalog an Item" onPress={() => select(onCatalogItem)} />
+          </View>
         </GlassSurface>
       </Animated.View>
     </Modal>
@@ -82,10 +94,14 @@ type FabMenuOptionProps = {
   onPress: () => void;
 };
 
+// Square tile with the icon centered and a serif label beneath — same shape
+// as the "… from" source sheet tiles. The squares leave room for imagery later.
 function FabMenuOption({ icon, label, onPress }: FabMenuOptionProps) {
   return (
     <Pressable style={styles.option} onPress={onPress}>
-      <Icon name={icon} color="black" />
+      <View style={styles.tile}>
+        <Icon name={icon} size={24} />
+      </View>
       <Text variant="body">{label}</Text>
     </Pressable>
   );
@@ -101,6 +117,10 @@ const styles = StyleSheet.create({
     right: spacing.xl,
     bottom: 0,
   },
+  // Solid backing under the translucent Gray Glass, like the other sheets.
+  surface: {
+    backgroundColor: colors.background.white,
+  },
   content: {
     paddingTop: spacing.md,
     paddingBottom: spacing.xl,
@@ -114,14 +134,23 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: colors.icons.disabled,
   },
-  divider: {
+  options: {
+    flexDirection: 'row',
     alignSelf: 'stretch',
+    gap: spacing.lg,
   },
   option: {
-    flexDirection: 'row',
+    flex: 1,
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
+  },
+  tile: {
     alignSelf: 'stretch',
-    paddingVertical: spacing.sm,
+    aspectRatio: 1,
+    borderRadius: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.button.white90,
+    ...shadows.button,
   },
 });
