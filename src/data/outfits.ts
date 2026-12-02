@@ -4,8 +4,9 @@ import { useMemo } from 'react';
 
 import { toClothingItems, type ItemRow } from '@/data/items';
 import { resolveImageUrl, resolveImageUrls, uploadImage } from '@/data/storage';
+import { currentUserId } from '@/lib/current-user';
 import { supabase } from '@/lib/supabase';
-import type { ClothingItem, Outfit, OutfitKind, OutfitLayout } from '@/types/domain';
+import type { ClothingItem, Outfit, OutfitKind, OutfitLayout, Visibility } from '@/types/domain';
 
 export type OutfitRow = {
   id: string;
@@ -15,14 +16,15 @@ export type OutfitRow = {
   composite_image_path: string | null;
   kind: OutfitKind;
   layout: OutfitLayout | null;
+  visibility?: Visibility;
   outfit_tags: { tags: { label: string } | null }[];
   outfit_items: { items: ItemRow | null }[];
 };
 
 export const OUTFIT_COLUMNS = `
-  id, title, worn_date, photo_path, composite_image_path, kind, layout,
+  id, title, worn_date, photo_path, composite_image_path, kind, layout, visibility,
   outfit_tags(tags(label)),
-  outfit_items(items(id, title, category, brand, color, price, image_path, cutout_image_path))
+  outfit_items(items(id, title, category, brand, color, price, image_path, cutout_image_path, product_url))
 `;
 
 function itemRowsOf(row: OutfitRow): ItemRow[] {
@@ -46,18 +48,23 @@ async function mapOutfitRow(row: OutfitRow): Promise<Outfit> {
     title: row.title,
     wornDate: row.worn_date,
     photoUrl,
+    photoPath: row.photo_path,
     compositeImageUrl,
     tags: tagsOf(row),
     items,
     kind: row.kind,
     layout: row.layout,
+    visibility: row.visibility,
   };
 }
 
-async function fetchOutfits(): Promise<Outfit[]> {
+// One person's outfits (default: yours). Someone else's come back limited to
+// what they've chosen to show you.
+async function fetchOutfits(userId?: string): Promise<Outfit[]> {
   const { data, error } = await supabase
     .from('outfits')
     .select(OUTFIT_COLUMNS)
+    .eq('user_id', userId ?? (await currentUserId()))
     .order('worn_date', { ascending: false });
   if (error) throw error;
   return toOutfits(data as unknown as OutfitRow[]);
@@ -83,17 +90,24 @@ export async function toOutfits(rows: OutfitRow[]): Promise<Outfit[]> {
     title: row.title,
     wornDate: row.worn_date,
     photoUrl: photoUrls[row.photo_path],
+    photoPath: row.photo_path,
     compositeImageUrl: row.composite_image_path ? (photoUrls[row.composite_image_path] ?? null) : null,
     tags: tagsOf(row),
     items: itemsByOutfit[i],
     kind: row.kind,
     layout: row.layout,
+    visibility: row.visibility,
   }));
 }
 
 export function useOutfits() {
-  return useQuery({ queryKey: ['outfits'], queryFn: fetchOutfits });
+  return useQuery({ queryKey: ['outfits'], queryFn: () => fetchOutfits() });
 }
+
+export function useOutfitsOf(userId: string | undefined) {
+  return useQuery({ queryKey: ['outfits', 'of', userId], queryFn: () => fetchOutfits(userId), enabled: !!userId });
+}
+
 
 async function fetchOutfit(id: string): Promise<Outfit | null> {
   const { data, error } = await supabase.from('outfits').select(OUTFIT_COLUMNS).eq('id', id).maybeSingle();
@@ -150,6 +164,7 @@ export type CreateOutfitInput = {
   itemIds: string[];
   kind: OutfitKind;
   layout: OutfitLayout;
+  visibility: Visibility;
 };
 
 async function createOutfit(input: CreateOutfitInput): Promise<Outfit> {
@@ -169,6 +184,7 @@ async function createOutfit(input: CreateOutfitInput): Promise<Outfit> {
       worn_date: input.wornDate,
       kind: input.kind,
       layout: input.layout,
+      visibility: input.visibility,
     })
     .select('id')
     .single();
@@ -210,6 +226,7 @@ export type UpdateOutfitInput = {
   tagId: string;
   itemIds: string[];
   layout: OutfitLayout;
+  visibility: Visibility;
   // Freeform only: a fresh snapshot of the re-arranged collage. Model photos
   // aren't changed when editing.
   photoUri?: string;
@@ -221,6 +238,7 @@ async function updateOutfit(input: UpdateOutfitInput): Promise<void> {
     title: input.title,
     worn_date: input.wornDate,
     layout: input.layout,
+    visibility: input.visibility,
     updated_at: new Date().toISOString(),
   };
 

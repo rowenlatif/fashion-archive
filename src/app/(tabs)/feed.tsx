@@ -1,36 +1,52 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomBlur } from '@/components/bottom-blur';
+import { AllEventsStub, EventTicket } from '@/components/event-ticket';
 import { Fab } from '@/components/fab';
 import { useTabBarInset } from '@/components/glass-tab-bar';
 import { Icon } from '@/components/icon';
+import { CardThumb } from '@/components/milestone-card';
+import { PostMasonry } from '@/components/post-masonry';
+import { PostMenu } from '@/components/post-menu';
 import { Text } from '@/components/text';
-import { formatOutfitDate } from '@/data/outfits';
-import { postLabel, usePosts, type Post } from '@/data/posts';
+import { eventStatus, sortEvents, useEvents } from '@/data/events';
+import { useCardSuggestions, useDismissCard, type CardSuggestion } from '@/data/milestones';
+import { usePosts, useToggleLike, type Post } from '@/data/posts';
+import { useSession } from '@/hooks/use-session';
+import { useFirstName } from '@/lib/display-name';
 import { colors, spacing } from '@/theme';
 
 const LOGO_A = require('@/assets/images/brand/logo-a.svg');
-const COLUMNS = 2;
-const GAP = spacing.md;
-const IMAGE_ASPECT = 0.66;
-// Placeholder cards after the real posts, until there's more content.
-const MIN_CARDS = 6;
+// Placeholder tiles after the real posts, until there's more content.
+const MIN_TILES = 6;
+const PROMPT_THUMB = 48;
+const BELL = 20;
 
-// Feed: posts as cards in two columns, each with a little context under the
-// photo (title, date, looks, poll) — set apart from the plain photo grid of
-// your own archive. + (bottom right, like Library) creates a post.
+// Feed: posts in two staggered columns, Pinterest style. Each tile shows the
+// look (or a collection's looks, up to four), a "…" menu, then the title,
+// caption, author and hearts. + (bottom right, like Library) creates a post.
+// Above the grid, the app offers a generated card when one is ready ("Your
+// November recap is ready. Post it?").
 export default function FeedScreen() {
   const router = useRouter();
   const tabBarInset = useTabBarInset();
   const { width } = useWindowDimensions();
   const { data: posts = [] } = usePosts();
-
-  const cardWidth = (width - spacing.md * 2 - GAP) / COLUMNS;
-  const placeholders = Math.max(0, MIN_CARDS - posts.length);
-  const cards: (Post | null)[] = [...posts, ...Array.from({ length: placeholders }, () => null)];
+  const { session } = useSession();
+  const cardName = useFirstName();
+  const { suggestions } = useCardSuggestions();
+  const dismissCard = useDismissCard();
+  const like = useToggleLike();
+  const [menuFor, setMenuFor] = useState<Post | null>(null);
+  const suggestion = suggestions[0];
+  // Happening now and upcoming first, then recent.
+  const { data: allEvents = [] } = useEvents();
+  // Past ones stay off the feed; the Events tab has them.
+  const events = sortEvents(allEvents).filter((e) => eventStatus(e) !== 'recent');
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -44,21 +60,53 @@ export default function FeedScreen() {
           hitSlop={spacing.sm}
           onPress={() => router.push('/notifications')}
           accessibilityLabel="Notifications">
-          <Icon name="bell" />
+          <Icon name="bell" size={BELL} />
         </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={[styles.grid, { paddingBottom: tabBarInset + spacing.xxxl }]}>
-        {cards.map((post, i) =>
-          post ? (
-            <FeedCard key={post.id} post={post} width={cardWidth} onPress={() => router.push(`/post/${post.id}`)} />
-          ) : (
-            <PlaceholderCard key={`placeholder-${i}`} width={cardWidth} />
-          ),
+        {suggestion && (
+          <SuggestionPrompt
+            suggestion={suggestion}
+            more={suggestions.length - 1}
+            username={cardName}
+            onOpen={() => router.push({ pathname: '/milestone/[key]', params: { key: suggestion.key } })}
+            onSeeAll={() => router.push('/milestones')}
+            onDismiss={() => dismissCard.mutate(suggestion.key)}
+          />
         )}
+        {/* Events, as a row of tickets; the last stub opens them all. */}
+        {events.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.eventsScroll}
+            contentContainerStyle={styles.eventsRow}>
+            {events.map((event) => (
+              <EventTicket key={event.id} event={event} compact />
+            ))}
+            <AllEventsStub onPress={() => router.push('/events')} />
+          </ScrollView>
+        )}
+        {__DEV__ && (
+          <Pressable
+            style={styles.devLink}
+            onPress={() => router.push({ pathname: '/milestones', params: { dev: '1' } })}>
+            <Text variant="caption">Every card type (dev only)</Text>
+          </Pressable>
+        )}
+        <PostMasonry
+          posts={posts}
+          width={width - spacing.md * 2}
+          minTiles={MIN_TILES}
+          onPress={(post) => router.push(`/post/${post.id}`)}
+          onMore={setMenuFor}
+          onLike={(post) => like.mutate({ postId: post.id, liked: !post.likedByMe })}
+        />
       </ScrollView>
 
       <BottomBlur />
+      <PostMenu post={menuFor} isOwner={menuFor?.userId === session?.user.id} onClose={() => setMenuFor(null)} />
       <View style={[styles.fabWrap, { bottom: tabBarInset + spacing.lg }]}>
         <Fab onPress={() => router.push('/create-post')} accessibilityLabel="Create post" />
       </View>
@@ -66,51 +114,40 @@ export default function FeedScreen() {
   );
 }
 
-function FeedCard({ post, width, onPress }: { post: Post; width: number; onPress: () => void }) {
-  const cover = post.outfits[0]?.outfit;
-  const count = post.outfits.length;
-  const title = count === 1 ? cover?.title || postLabel(post) : postLabel(post);
-  const detail = [formatOutfitDate(post.createdAt.slice(0, 10)), count > 1 ? `${count} looks` : null]
-    .filter(Boolean)
-    .join(' · ');
-
+// The ask for a ready card: a tiny preview, the prompt, and "Not now".
+function SuggestionPrompt({
+  suggestion,
+  more,
+  username,
+  onOpen,
+  onSeeAll,
+  onDismiss,
+}: {
+  suggestion: CardSuggestion;
+  more: number;
+  username: string;
+  onOpen: () => void;
+  onSeeAll: () => void;
+  onDismiss: () => void;
+}) {
   return (
-    <Pressable style={{ width }} onPress={onPress}>
-      <View style={[styles.image, { height: width / IMAGE_ASPECT }]}>
-        {cover && <Image source={{ uri: cover.photoUrl }} style={styles.fill} contentFit="contain" />}
-        <View style={styles.badges}>
-          {post.poll && (
-            <View style={styles.badge}>
-              <Icon name="feed" color="white" />
-            </View>
-          )}
-          {count > 1 && (
-            <View style={styles.badge}>
-              <Icon name="multiselect" color="white" />
-            </View>
+    <View style={styles.prompt}>
+      <Pressable style={styles.promptMain} onPress={onOpen} accessibilityRole="button">
+        <View style={styles.promptThumb}>
+          <CardThumb card={suggestion.card} name={username} width={PROMPT_THUMB - spacing.sm} />
+        </View>
+        <View style={styles.promptText}>
+          <Text variant="label">{suggestion.prompt}</Text>
+          {more > 0 && (
+            <Text variant="caption" onPress={onSeeAll}>
+              {more === 1 ? '1 more card ready' : `${more} more cards ready`}
+            </Text>
           )}
         </View>
-      </View>
-      <View style={styles.info}>
-        <Text variant="body" numberOfLines={1}>
-          {title}
-        </Text>
-        <Text variant="mono" color="gray" numberOfLines={1}>
-          {detail}
-        </Text>
-      </View>
-    </Pressable>
-  );
-}
-
-function PlaceholderCard({ width }: { width: number }) {
-  return (
-    <View style={{ width }}>
-      <View style={[styles.image, styles.placeholder, { height: width / IMAGE_ASPECT }]} />
-      <View style={styles.info}>
-        <View style={[styles.placeholderLine, { width: width * 0.6 }]} />
-        <View style={[styles.placeholderLine, styles.placeholderLineShort, { width: width * 0.4 }]} />
-      </View>
+      </Pressable>
+      <Pressable onPress={onDismiss} hitSlop={spacing.md} accessibilityLabel="Not now">
+        <Icon name="close" color="gray" />
+      </Pressable>
     </View>
   );
 }
@@ -143,46 +180,50 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: GAP,
-    rowGap: spacing.xl,
+    gap: spacing.lg,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.xs,
   },
-  image: {
+  prompt: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingBottom: spacing.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.stroke.gray200,
+  },
+  promptMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  promptThumb: {
+    width: PROMPT_THUMB,
+    height: PROMPT_THUMB * 1.25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
     backgroundColor: colors.background.gray50,
   },
-  fill: {
-    width: '100%',
-    height: '100%',
-  },
-  badges: {
-    position: 'absolute',
-    top: spacing.sm,
-    right: spacing.sm,
-    flexDirection: 'row',
-    gap: spacing.xs,
-  },
-  badge: {
-    padding: spacing.xs,
-    borderRadius: spacing.sm,
-    backgroundColor: colors.background.blackOverlay,
-  },
-  info: {
+  promptText: {
+    flex: 1,
     gap: 2,
-    paddingTop: spacing.sm,
   },
-  placeholder: {
-    backgroundColor: colors.background.placeholder,
+  // Full-bleed: the row scrolls under the screen edges.
+  eventsScroll: {
+    marginHorizontal: -spacing.md,
+    flexGrow: 0,
   },
-  placeholderLine: {
-    height: 12,
-    borderRadius: 2,
-    backgroundColor: colors.background.placeholder,
+  // Vertical room so the notches and the tickets' soft shadow aren't clipped.
+  eventsRow: {
+    gap: spacing.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.lg,
   },
-  placeholderLineShort: {
-    marginTop: spacing.xs,
+  devLink: {
+    width: '100%',
   },
   fabWrap: {
     position: 'absolute',

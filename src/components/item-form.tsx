@@ -7,8 +7,10 @@ import { ColorDot } from '@/components/color-dot';
 import { FlowSelectField, FlowTextField } from '@/components/flow-field';
 import { ITEM_COLORS } from '@/data/color-swatches';
 import { useItems } from '@/data/items';
+import { useMyProfile } from '@/data/profiles';
+import { DEFAULT_CLOSET_VISIBILITY, VISIBILITY_LABELS, VISIBILITY_OPTIONS } from '@/data/visibility';
 import { spacing } from '@/theme';
-import { CATEGORY_LABELS, type ItemCategory } from '@/types/domain';
+import { CATEGORY_LABELS, type ItemCategory, type Visibility } from '@/types/domain';
 
 export type ItemFormValues = {
   title: string;
@@ -16,9 +18,27 @@ export type ItemFormValues = {
   color: string | null;
   // Optional, as typed (digits and a decimal point).
   price: string;
+  // Who sees it on your profile's Closet.
+  visibility: Visibility;
+  // Brands: where it's sold, as typed.
+  productUrl: string;
 };
 
-export const EMPTY_ITEM_FORM: ItemFormValues = { title: '', brand: '', color: null, price: '' };
+export const EMPTY_ITEM_FORM: ItemFormValues = {
+  title: '',
+  brand: '',
+  color: null,
+  price: '',
+  visibility: DEFAULT_CLOSET_VISIBILITY,
+  productUrl: '',
+};
+
+// The typed shop link as stored: https only, or null when left empty.
+export function parseProductUrl(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  return /^https:\/\//i.test(trimmed) ? trimmed : `https://${trimmed.replace(/^http:\/\//i, '')}`;
+}
 
 // The typed price as a number, or null when left empty.
 export function parsePrice(price: string): number | null {
@@ -44,12 +64,16 @@ type ItemFormProps = {
 // these from the photo).
 export function ItemForm({ category, values, onChange }: ItemFormProps) {
   const [colorOpen, setColorOpen] = useState(false);
+  const [visibilityOpen, setVisibilityOpen] = useState(false);
   const { data: wardrobe = [] } = useItems();
   const userBrands = useMemo(
     () => [...new Set(wardrobe.map((item) => item.brand).filter((brand): brand is string => !!brand))],
     [wardrobe],
   );
   const singular = category ? CATEGORY_LABELS[category].singular : 'Item';
+  // Brands can link a piece to where it's sold.
+  const { data: me } = useMyProfile();
+  const isBrand = me?.kind === 'brand';
 
   return (
     <View style={styles.fields}>
@@ -88,6 +112,34 @@ export function ItemForm({ category, values, onChange }: ItemFormProps) {
             onPress={() => {
               onChange({ ...values, color: swatch.label });
               setColorOpen(false);
+            }}
+          />
+        ))}
+      </FlowSelectField>
+      {isBrand && (
+        <FlowTextField
+          icon="external"
+          placeholder="Shop link (optional)"
+          value={values.productUrl}
+          onChangeText={(productUrl) => onChange({ ...values, productUrl })}
+          autoCapitalize="none"
+          keyboardType="url"
+        />
+      )}
+      <FlowSelectField
+        icon="eye"
+        placeholder="Who sees it"
+        value={VISIBILITY_LABELS[values.visibility]}
+        expanded={visibilityOpen}
+        onPress={() => setVisibilityOpen((open) => !open)}>
+        {VISIBILITY_OPTIONS.map((option) => (
+          <Chip
+            key={option}
+            label={VISIBILITY_LABELS[option]}
+            selected={values.visibility === option}
+            onPress={() => {
+              onChange({ ...values, visibility: option });
+              setVisibilityOpen(false);
             }}
           />
         ))}

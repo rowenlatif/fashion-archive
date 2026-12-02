@@ -49,7 +49,7 @@ export function PostPoll({ poll, isOwner, onVote, voting }: PostPollProps) {
         );
       })}
       <Text variant="caption" style={styles.footer}>
-        {poll.totalVotes} {poll.totalVotes === 1 ? 'vote' : 'votes'} · {poll.closed ? 'Closed' : closesIn(poll.closesAt)}
+        {poll.totalVotes} {poll.totalVotes === 1 ? 'vote' : 'votes'}   {poll.closed ? 'Closed' : closesIn(poll.closesAt)}
       </Text>
     </View>
   );

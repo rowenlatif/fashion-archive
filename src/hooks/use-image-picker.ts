@@ -6,9 +6,12 @@ export type PickOptions = {
   // Keep the original file untouched (no JPEG re-encode) — item photos are
   // background-removed PNGs, and re-encoding would flatten the transparency.
   preserveOriginal?: boolean;
+  // Let the person crop to a square first (profile pictures).
+  square?: boolean;
 };
 
-function launchOptions({ preserveOriginal }: PickOptions = {}): ImagePicker.ImagePickerOptions {
+function launchOptions({ preserveOriginal, square }: PickOptions = {}): ImagePicker.ImagePickerOptions {
+  if (square) return { mediaTypes: ['images'], quality: 0.8, allowsEditing: true, aspect: [1, 1] };
   return preserveOriginal
     ? {
         mediaTypes: ['images'],

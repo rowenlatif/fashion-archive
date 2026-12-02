@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   input: {
-    ...typography.ibmBody,
+    ...typography.satoshiLabel,
     flex: 1,
     padding: 0,
     color: colors.text.black,

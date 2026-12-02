@@ -2,8 +2,10 @@ import { TabList, Tabs, TabSlot, TabTrigger } from 'expo-router/ui';
 import { StyleSheet } from 'react-native';
 
 import { GlassTabBar, TabBarButton } from '@/components/glass-tab-bar';
+import { useRecapNotifications } from '@/lib/recap-notifications';
 
 export default function TabsLayout() {
+  useRecapNotifications();
   return (
     <Tabs>
       <TabSlot style={styles.slot} />
@@ -19,7 +21,7 @@ export default function TabsLayout() {
             <TabBarButton icon="search" label="Search" />
           </TabTrigger>
           <TabTrigger name="events" href="/events" asChild>
-            <TabBarButton icon="events" label="Events" />
+            <TabBarButton icon="ticket" label="Events" />
           </TabTrigger>
           <TabTrigger name="profile" href="/profile" asChild>
             <TabBarButton icon="profile" label="Profile" />

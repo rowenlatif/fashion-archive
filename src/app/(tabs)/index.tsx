@@ -147,7 +147,7 @@ export default function HomeScreen() {
         onLogFreeform={() => router.push({ pathname: '/log-outfit/build', params: { freeform: '1' } })}
       />
       {/* Full screen, above the tab bar. */}
-      <Modal visible={celebrationPreview !== null} animationType="none" statusBarTranslucent>
+      <Modal visible={celebrationPreview !== null} animationType="none" transparent statusBarTranslucent>
         {celebrationPreview && (
           <PostedCelebration
             photo={celebrationPreview.photo}
@@ -157,6 +157,11 @@ export default function HomeScreen() {
             date={formatOutfitDate(celebrationPreview.outfit.wornDate)}
             pieces={celebrationPreview.outfit.items.map((item) => item.title)}
             colors={[...new Set(celebrationPreview.outfit.items.map((item) => item.color))]}
+            onPostToFeed={() => {
+              const id = celebrationPreview.outfit.id;
+              setCelebrationPreview(null);
+              router.push({ pathname: '/create-post', params: { outfit: id } });
+            }}
             onClose={() => setCelebrationPreview(null)}
           />
         )}

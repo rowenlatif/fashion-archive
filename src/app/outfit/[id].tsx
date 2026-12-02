@@ -20,6 +20,7 @@ import { OutfitTitleBlock } from '@/components/outfit-title-block';
 import { Text } from '@/components/text';
 import { formatOutfitDate, useOutfit, useOutfits } from '@/data/outfits';
 import { useGoBack } from '@/hooks/use-go-back';
+import { panelEntering, panelExiting } from '@/lib/panel-animations';
 import { colors, spacing } from '@/theme';
 
 const PUSH_DURATION = 340;
@@ -130,42 +131,6 @@ export default function OutfitScreen() {
           duration: PUSH_DURATION,
           easing: PUSH_EASING,
         }),
-      },
-    };
-  };
-
-  // Grows the details panel up into place rather than just fading it —
-  // starts smaller and lower, scales/slides up to full size, so it reads as
-  // popping out of the toolbar area instead of materializing flat.
-  const panelEntering = (_values: EntryAnimationsValues) => {
-    'worklet';
-    return {
-      initialValues: {
-        opacity: 0,
-        transform: [{ scale: 0.85 }, { translateY: spacing.lg }],
-      },
-      animations: {
-        opacity: withTiming(1, { duration: PUSH_DURATION, easing: PUSH_EASING }),
-        transform: [
-          { scale: withTiming(1, { duration: PUSH_DURATION, easing: PUSH_EASING }) },
-          { translateY: withTiming(0, { duration: PUSH_DURATION, easing: PUSH_EASING }) },
-        ],
-      },
-    };
-  };
-  const panelExiting = (_values: ExitAnimationsValues) => {
-    'worklet';
-    return {
-      initialValues: {
-        opacity: 1,
-        transform: [{ scale: 1 }, { translateY: 0 }],
-      },
-      animations: {
-        opacity: withTiming(0, { duration: PUSH_DURATION, easing: PUSH_EASING }),
-        transform: [
-          { scale: withTiming(0.85, { duration: PUSH_DURATION, easing: PUSH_EASING }) },
-          { translateY: withTiming(spacing.lg, { duration: PUSH_DURATION, easing: PUSH_EASING }) },
-        ],
       },
     };
   };

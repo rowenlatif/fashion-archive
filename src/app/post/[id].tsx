@@ -1,38 +1,47 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ActionSheet, runAfterSheetCloses } from '@/components/action-sheet';
 import { BottomBlur } from '@/components/bottom-blur';
 import { FlowHeader } from '@/components/flow-header';
 import { Icon } from '@/components/icon';
 import { PostCard } from '@/components/post-card';
+import { PostMenu } from '@/components/post-menu';
 import { Text } from '@/components/text';
-import { useDeletePost, usePosts, useVote, type Post } from '@/data/posts';
+import { usePosts, useToggleLike, useVote, type Post } from '@/data/posts';
 import { useGoBack } from '@/hooks/use-go-back';
 import { useSession } from '@/hooks/use-session';
-import { errorMessage } from '@/lib/error-message';
+import { useFirstName } from '@/lib/display-name';
 import { colors, spacing } from '@/theme';
 
 // The post feed, opened from a tile: starts at the tapped post and scrolls up
-// and down through every post (Figma "POSTING"). Back and "…" stay pinned at
-// the top; "…" acts on the post currently in view (Edit / Delete if yours).
+// and down through every post (Figma "POSTING"). Back and "…" float at the
+// top — tucked away while scrolling down, back as soon as you scroll up; "…"
+// acts on the post currently in view (Edit / Delete if yours).
 const HEADER_TOP = spacing.md;
-const POST_GAP = 96;
+// Room above and below the hairline that ends each post.
+const POST_GAP = spacing.xxxl;
 const BOTTOM_SPACE = spacing.xxl;
 // How far below the top a post must reach to count as "in view".
 const VISIBLE_OFFSET = 200;
+// Scroll this far in one direction before the header hides or returns.
+const SCROLL_SLOP = 6;
+const HEADER_MS = 220;
 
 export default function PostFeedScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // ?single=1: just this post (opened from a board). ?by=<user>: only that
+  // person's posts (opened from their profile). Otherwise the whole feed.
+  const { id, single, by } = useLocalSearchParams<{ id: string; single?: string; by?: string }>();
   const router = useRouter();
   const goBack = useGoBack();
   const insets = useSafeAreaInsets();
   const { session } = useSession();
-  const { data: posts = [], isLoading } = usePosts();
+  const { data: allPosts = [], isLoading } = usePosts();
+  const posts = single ? allPosts.filter((p) => p.id === id) : by ? allPosts.filter((p) => p.userId === by) : allPosts;
   const vote = useVote();
-  const deletePost = useDeletePost();
+  const like = useToggleLike();
   const [menuFor, setMenuFor] = useState<Post | null>(null);
 
   // Jump to the tapped post once it has been laid out, then track which post
@@ -42,7 +51,33 @@ export default function PostFeedScreen() {
   const postTops = useRef<Record<string, number>>({});
   const [visibleId, setVisibleId] = useState<string | undefined>(id);
 
+  // Header: hidden while scrolling down, shown while scrolling up (and at the
+  // very top).
+  const lastY = useRef(0);
+  const [headerShown, setHeaderShown] = useState(true);
+  const headerProgress = useSharedValue(1);
+  const headerStyle = useAnimatedStyle(() => ({
+    opacity: headerProgress.get(),
+    transform: [{ translateY: (headerProgress.get() - 1) * spacing.xl }],
+  }));
+  const showHeader = (show: boolean) => {
+    if (show === headerShown) return;
+    setHeaderShown(show);
+    headerProgress.set(
+      withTiming(show ? 1 : 0, {
+        duration: HEADER_MS,
+        easing: Easing.out(Easing.cubic),
+      }),
+    );
+  };
+
   const onScroll = (y: number) => {
+    const delta = y - lastY.current;
+    if (y <= 0) showHeader(true);
+    else if (delta > SCROLL_SLOP) showHeader(false);
+    else if (delta < -SCROLL_SLOP) showHeader(true);
+    if (Math.abs(delta) > SCROLL_SLOP || y <= 0) lastY.current = y;
+
     // The last post whose top is above a point a little below the header.
     let current = posts[0]?.id;
     for (const post of posts) {
@@ -53,24 +88,8 @@ export default function PostFeedScreen() {
   };
 
   const username = session?.user.email?.split('@')[0] ?? 'you';
+  const cardName = useFirstName();
   const openTag = (tag: string) => router.push({ pathname: '/search', params: { q: tag } });
-
-  const confirmDelete = (post: Post) =>
-    Alert.alert('Delete this post?', 'Your outfits stay in your archive.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deletePost.mutateAsync(post.id);
-            if (posts.length <= 1) goBack();
-          } catch (e) {
-            Alert.alert('Couldn’t delete this post', errorMessage(e, 'Please try again.'));
-          }
-        },
-      },
-    ]);
 
   if (posts.length === 0) {
     return (
@@ -91,8 +110,10 @@ export default function PostFeedScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      {/* Pinned while scrolling. */}
-      <View style={[styles.stickyHeader, { top: insets.top }]}>
+      {/* Floats over the feed; hides on the way down, returns on the way up. */}
+      <Animated.View
+        style={[styles.stickyHeader, { top: insets.top }, headerStyle]}
+        pointerEvents={headerShown ? 'box-none' : 'none'}>
         <Pressable onPress={goBack} hitSlop={spacing.sm} style={styles.headerButton} accessibilityLabel="Back">
           <Icon name="chevron" rotation={90} />
         </Pressable>
@@ -103,14 +124,14 @@ export default function PostFeedScreen() {
           accessibilityLabel="More">
           <Icon name="more" />
         </Pressable>
-      </View>
+      </Animated.View>
 
       <ScrollView
         ref={scrollRef}
         onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={64}
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + BOTTOM_SPACE }]}>
-        {posts.map((post) => (
+        {posts.map((post, i) => (
           <View
             key={post.id}
             style={styles.page}
@@ -118,58 +139,38 @@ export default function PostFeedScreen() {
               postTops.current[post.id] = e.nativeEvent.layout.y;
               if (post.id === id && !jumped.current) {
                 jumped.current = true;
-                scrollRef.current?.scrollTo({ y: e.nativeEvent.layout.y, animated: false });
+                // The jump isn't a scroll down — keep the header showing.
+                lastY.current = e.nativeEvent.layout.y;
+                scrollRef.current?.scrollTo({
+                  y: e.nativeEvent.layout.y,
+                  animated: false,
+                });
               }
             }}>
             <PostCard
               post={post}
               username={username}
+              cardName={cardName}
               isOwner={post.userId === session?.user.id}
               voting={vote.isPending}
               onVote={(optionId) => vote.mutate({ postId: post.id, optionId })}
               onPressTag={openTag}
+              onLike={() => like.mutate({ postId: post.id, liked: !post.likedByMe })}
             />
+            {i < posts.length - 1 && <View style={styles.divider} />}
           </View>
         ))}
       </ScrollView>
       <BottomBlur />
 
-      <ActionSheet visible={menuFor !== null} onClose={() => setMenuFor(null)}>
-        {menuFor && menuFor.userId === session?.user.id ? (
-          <>
-            <Pressable
-              style={styles.option}
-              onPress={() => {
-                const postId = menuFor.id;
-                setMenuFor(null);
-                runAfterSheetCloses(() => router.push({ pathname: '/create-post', params: { edit: postId } }));
-              }}>
-              <View style={styles.optionIcon}>
-                <Icon name="edit" />
-              </View>
-              <Text variant="label">Edit post</Text>
-            </Pressable>
-            <Pressable
-              style={styles.option}
-              onPress={() => {
-                const post = menuFor;
-                setMenuFor(null);
-                runAfterSheetCloses(() => confirmDelete(post));
-              }}>
-              <View style={styles.optionIcon}>
-                <Icon name="trash" color="red" />
-              </View>
-              <Text variant="label" color="red">
-                Delete post
-              </Text>
-            </Pressable>
-          </>
-        ) : (
-          <Text variant="label" color="gray">
-            Nothing to do here yet.
-          </Text>
-        )}
-      </ActionSheet>
+      <PostMenu
+        post={menuFor}
+        isOwner={menuFor?.userId === session?.user.id}
+        onClose={() => setMenuFor(null)}
+        onDeleted={() => {
+          if (posts.length <= 1) goBack();
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -214,18 +215,14 @@ const styles = StyleSheet.create({
   list: {
     paddingTop: HEADER_TOP,
   },
-  // Generous room between posts.
+  // Generous room between posts, split by a hairline.
   page: {
     paddingBottom: POST_GAP,
   },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  optionIcon: {
-    width: 12,
-    alignItems: 'center',
+  divider: {
+    marginTop: POST_GAP,
+    marginHorizontal: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.stroke.gray200,
   },
 });

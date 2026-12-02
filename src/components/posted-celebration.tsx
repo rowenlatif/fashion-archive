@@ -1,9 +1,9 @@
+import { BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { type ReactNode, useEffect } from 'react';
+import { Pressable, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -13,16 +13,20 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
+import { Masthead } from '@/components/milestone-card';
+import { Shine } from '@/components/shine';
 import { Text } from '@/components/text';
+import { useFirstName } from '@/lib/display-name';
 import { colors, spacing } from '@/theme';
 
 const EASE = Easing.out(Easing.cubic);
 const WRITE_MS = 420;
 // When each handwritten field starts writing in, in order.
 const FIELD_STARTS = [900, 1200, 1500, 1800, 2100, 2400];
-const STAMP_AT = 2900;
-// Moves on to the new outfit this long after the stamp lands.
-const HOLD_AFTER_STAMP_MS = 1300;
+// The actions fade in once the card is filled in.
+const ACTIONS_AT = 2700;
+// Room under the card for "Post to feed" and "Share".
+const ACTIONS_SPACE = 52 + 44 + spacing.lg * 2;
 const CARD_RADIUS = 2;
 const HOLE_SIZE = 12;
 
@@ -35,15 +39,16 @@ type PostedCelebrationProps = {
   date: string;
   pieces: string[];
   colors: string[];
-  // Called after the reveal has played (opens the new outfit).
-  onDone?: () => void;
-  // Preview mode: stays on screen with an ✕ until closed.
-  onClose?: () => void;
+  // "Post to feed": share the new outfit as a post.
+  onPostToFeed: () => void;
+  // ✕: done here (opens the new outfit).
+  onClose: () => void;
 };
 
-// Shown right after posting: the outfit filed like an archive inventory card.
-// The card is set down, each field is written in by hand, the reference image
-// fades in, and an ARCHIVED stamp lands.
+// Shown right after logging: the outfit filed like an archive inventory card,
+// over a frosted-glass blur of the screen behind. The card is set down, each
+// field is written in by hand, the reference image fades in, then "Post to
+// feed" and "Share" (Messages and the like) appear under it.
 export function PostedCelebration({
   photo,
   title,
@@ -52,16 +57,12 @@ export function PostedCelebration({
   date,
   pieces,
   colors: itemColors,
-  onDone,
+  onPostToFeed,
   onClose,
 }: PostedCelebrationProps) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  // Latest onDone, so a re-render never restarts the animation.
-  const doneRef = useRef(onDone);
-  useEffect(() => {
-    doneRef.current = onDone;
-  }, [onDone]);
+  const name = useFirstName();
 
   const backdrop = useSharedValue(0);
   const card = useSharedValue(0);
@@ -73,7 +74,7 @@ export function PostedCelebration({
   const f4 = useSharedValue(0);
   const f5 = useSharedValue(0);
   const photoIn = useSharedValue(0);
-  const stamp = useSharedValue(0);
+  const actions = useSharedValue(0);
 
   useEffect(() => {
     backdrop.set(withTiming(1, { duration: 250 }));
@@ -83,54 +84,42 @@ export function PostedCelebration({
       field.set(withDelay(FIELD_STARTS[i], withTiming(1, { duration: WRITE_MS, easing: Easing.inOut(Easing.quad) }))),
     );
     photoIn.set(withDelay(1300, withTiming(1, { duration: 900, easing: EASE })));
-    stamp.set(
-      withDelay(
-        STAMP_AT,
-        withTiming(1, { duration: 260, easing: Easing.out(Easing.back(2)) }, (finished) => {
-          if (finished) runOnJS(scheduleDone)();
-        }),
-      ),
-    );
-
-    function scheduleDone() {
-      setTimeout(() => doneRef.current?.(), HOLD_AFTER_STAMP_MS);
-    }
+    actions.set(withDelay(ACTIONS_AT, withTiming(1, { duration: 400, easing: EASE })));
     // Runs once, on mount.
-  }, [backdrop, card, header, f0, f1, f2, f3, f4, f5, photoIn, stamp]);
+  }, [backdrop, card, header, f0, f1, f2, f3, f4, f5, photoIn, actions]);
 
   const cardWidth = Math.min(width - spacing.xl * 2, 380);
-  const cardHeight = Math.min(cardWidth * 1.42, height - insets.top - insets.bottom - spacing.xxxl * 2);
+  const cardHeight = Math.min(
+    cardWidth * 1.42,
+    height - insets.top - insets.bottom - spacing.xxxl * 2 - ACTIONS_SPACE,
+  );
 
   const backdropStyle = useAnimatedStyle(() => ({ opacity: backdrop.get() }));
   // Set down onto the desk: drifts up from below, straightening as it lands.
   const cardStyle = useAnimatedStyle(() => ({
     opacity: card.get(),
-    transform: [{ translateY: 60 * (1 - card.get()) }, { rotate: `${-4 * (1 - card.get()) - 0.6}deg` }],
+    transform: [{ translateY: 60 * (1 - card.get()) }, { rotate: `${-4 * (1 - card.get())}deg` }],
   }));
   const headerStyle = useAnimatedStyle(() => ({ opacity: header.get() }));
   const photoStyle = useAnimatedStyle(() => ({ opacity: photoIn.get() }));
-  const stampStyle = useAnimatedStyle(() => ({
-    opacity: stamp.get(),
-    transform: [{ rotate: '-12deg' }, { scale: 1.6 - 0.6 * stamp.get() }],
+  const actionsStyle = useAnimatedStyle(() => ({
+    opacity: actions.get(),
+    transform: [{ translateY: 8 * (1 - actions.get()) }],
   }));
+
+  const share = () => Share.share({ url: photo.uri, message: title });
 
   const piecesText = pieces.length > 0 ? pieces.join(', ') : '—';
   const colorText = itemColors.length > 0 ? itemColors.slice(0, 2).join('/').toLowerCase() : '—';
 
   return (
     <Animated.View style={[styles.screen, backdropStyle]}>
+      <BlurView intensity={40} tint="light" style={StyleSheet.absoluteFill} />
       <Animated.View style={[styles.card, { width: cardWidth, height: cardHeight }, cardStyle]}>
         <View style={styles.hole} />
 
         <Animated.View style={[styles.header, headerStyle]}>
-          <View style={styles.wordmark}>
-            <Text variant="micro" style={styles.wordmarkSmall}>
-              rowen
-            </Text>
-            <Text variant="title" style={styles.wordmarkLarge}>
-              archive
-            </Text>
-          </View>
+          <Masthead name={name} />
           <Text variant="micro" style={styles.inventory}>
             INVENTORY N° {lookNumber}
           </Text>
@@ -176,23 +165,29 @@ export function PostedCelebration({
           <Text variant="micro" style={styles.referenceLabel}>
             REFERENCE IMAGE
           </Text>
-          <Animated.View style={[styles.stamp, stampStyle]} pointerEvents="none">
-            <Text variant="micro" style={styles.stampText}>
-              ARCHIVED
-            </Text>
-          </Animated.View>
         </View>
       </Animated.View>
 
-      {onClose && (
-        <Pressable
-          onPress={onClose}
-          hitSlop={spacing.md}
-          style={[styles.close, { top: insets.top + spacing.md }]}
-          accessibilityLabel="Close">
-          <Icon name="close" size={12} />
+      <Animated.View style={[styles.actions, { width: cardWidth }, actionsStyle]}>
+        {/* The one shiny button: posting is the moment. */}
+        <Pressable style={styles.post} onPress={onPostToFeed} accessibilityRole="button">
+          <Text variant="satoshiBody" color="white">
+            Post to feed
+          </Text>
+          <Shine width={cardWidth} band={48} />
         </Pressable>
-      )}
+        <Pressable onPress={share} hitSlop={spacing.sm} style={styles.share} accessibilityRole="button">
+          <Text variant="label">Share</Text>
+        </Pressable>
+      </Animated.View>
+
+      <Pressable
+        onPress={onClose}
+        hitSlop={spacing.md}
+        style={[styles.close, { top: insets.top + spacing.md }]}
+        accessibilityLabel="Close">
+        <Icon name="close" size={12} />
+      </Pressable>
     </Animated.View>
   );
 }
@@ -232,7 +227,6 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background.gray50,
     zIndex: 10,
   },
   card: {
@@ -260,20 +254,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-  },
-  wordmark: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 2,
-  },
-  // "rowen" set sideways against "archive", like a printed form's masthead.
-  wordmarkSmall: {
-    transform: [{ rotate: '-90deg' }],
-    marginBottom: spacing.sm,
-    marginRight: -spacing.xs,
-  },
-  wordmarkLarge: {
-    lineHeight: 26,
   },
   inventory: {
     marginBottom: spacing.xs,
@@ -338,20 +318,21 @@ const styles = StyleSheet.create({
     left: spacing.xs,
     bottom: spacing.xs,
   },
-  // Rubber stamp in black ink, set at an angle in the corner of the image box.
-  stamp: {
-    position: 'absolute',
-    right: spacing.md,
-    bottom: spacing.xxl,
-    borderWidth: 1.5,
-    borderColor: colors.text.black,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
+  actions: {
+    marginTop: spacing.lg,
+    gap: spacing.sm,
   },
-  stampText: {
-    fontSize: 12,
-    lineHeight: 14,
-    letterSpacing: 2,
+  post: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 52,
+    borderRadius: spacing.md,
+    backgroundColor: colors.button.black,
+    overflow: 'hidden',
+  },
+  share: {
+    alignItems: 'center',
+    paddingVertical: spacing.md,
   },
   close: {
     position: 'absolute',

@@ -21,6 +21,8 @@ type ItemDetailsSheetProps = {
   saveLabel: string;
   saving?: boolean;
   error?: string | null;
+  // Editing an existing piece: a "Delete" option under Save.
+  onDelete?: () => void;
 };
 
 // The piece's photo with its title / brand / color fields — shown after
@@ -37,6 +39,7 @@ export function ItemDetailsSheet({
   saveLabel,
   saving = false,
   error,
+  onDelete,
 }: ItemDetailsSheetProps) {
   return (
     <ActionSheet visible={visible} onClose={onClose}>
@@ -57,6 +60,11 @@ export function ItemDetailsSheet({
           onPress={onSave}
           disabled={!isItemFormComplete(values) || saving}
         />
+        {onDelete && (
+          <Text variant="label" color="red" onPress={onDelete} accessibilityRole="button">
+            Delete piece
+          </Text>
+        )}
       </View>
     </ActionSheet>
   );

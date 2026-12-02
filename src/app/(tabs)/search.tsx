@@ -288,13 +288,13 @@ function describe(match: Match): { title: string; kindLabel: string; detail: str
       return {
         title: match.outfit.title || 'Untitled outfit',
         kindLabel: 'Outfit',
-        detail: [formatOutfitDate(match.outfit.wornDate), match.outfit.tags[0]].filter(Boolean).join(' · '),
+        detail: [formatOutfitDate(match.outfit.wornDate), match.outfit.tags[0]].filter(Boolean).join('   '),
       };
     case 'piece':
       return {
         title: match.piece.title,
         kindLabel: 'Piece',
-        detail: [match.piece.brand, CATEGORY_LABELS[match.piece.category].plural].filter(Boolean).join(' · '),
+        detail: [match.piece.brand, CATEGORY_LABELS[match.piece.category].plural].filter(Boolean).join('   '),
       };
     case 'brand':
       return {
@@ -308,7 +308,7 @@ function describe(match: Match): { title: string; kindLabel: string; detail: str
         kindLabel: 'Post',
         detail: [match.author && `@${match.author.handle}`, match.post.tags.map((t) => `#${t}`).join(' ')]
           .filter(Boolean)
-          .join(' · '),
+          .join('   '),
       };
     case 'profile':
       return { title: match.profile.name, kindLabel: 'Profile', detail: `@${match.profile.handle}` };
@@ -316,7 +316,7 @@ function describe(match: Match): { title: string; kindLabel: string; detail: str
       return {
         title: match.event.title,
         kindLabel: 'Event',
-        detail: [formatOutfitDate(match.event.date), match.event.location].join(' · '),
+        detail: [formatOutfitDate(match.event.date), match.event.location].join('   '),
       };
   }
 }
@@ -373,7 +373,7 @@ function MatchRow({ match, onPress }: { match: Match; onPress?: () => void }) {
           {title}
         </Text>
         <Text variant="mono" color="gray" numberOfLines={1}>
-          {[kindLabel, detail].filter(Boolean).join(' · ')}
+          {[kindLabel, detail].filter(Boolean).join('   ')}
         </Text>
       </View>
       {onPress && <Icon name="chevron" size={8} rotation={270} color="gray" />}

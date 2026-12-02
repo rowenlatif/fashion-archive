@@ -3,6 +3,8 @@ export const colors = {
     black: '#000000',
     white: '#FFFFFF',
     gray: '#9B9B9B',
+    // Secondary text that must stay readable on a tinted or glass ground.
+    darkGray: '#6B6B6B',
     // Disabled CTA label (Figma "Add to outfit").
     lightGray: '#DEDEDE',
     // Destructive actions ("Delete").
@@ -12,8 +14,12 @@ export const colors = {
     white: '#FFFFFF',
     black: '#000000',
     blackOverlay: 'rgba(0, 0, 0, 0.2)',
+    // A faint gray wash over a blur (overlays that should read gray, not white).
+    grayVeil: 'rgba(120, 120, 120, 0.12)',
     // Search bar fill.
     gray50: '#F8F8F8',
+    // Behind the trash can when something is dragged over it.
+    dangerSoft: '#F8E1E0',
     // Placeholder tiles (Feed, until real posts exist).
     placeholder: '#D4D4D4',
   },
@@ -36,6 +42,38 @@ export const colors = {
     // Item-list card dividers.
     gray300: '#B6B6B6',
   },
+  // Event tickets: cream card stock, printed in black.
+  // Event tickets: the host picks a pastel card stock (ticketPastels); ink
+  // is the print. paper here is the default.
+  ticket: {
+    paper: '#FBEDEE',
+    ink: '#141414',
+  },
+  // Ticket card stock a host can pick, each with its own muted print color
+  // (for the quieter text on it — "admit one", dates, dotted lines).
+  ticketPastels: {
+    blush: { paper: '#FBEDEE', muted: '#B98990' },
+    butter: { paper: '#FBF5DD', muted: '#A39158' },
+    sky: { paper: '#EAF2FB', muted: '#7E97B0' },
+    sage: { paper: '#ECF3EA', muted: '#7F9779' },
+    lilac: { paper: '#F2EDFA', muted: '#9686AE' },
+    peach: { paper: '#FDEEE5', muted: '#B98D74' },
+  },
+  // Freeform canvas backgrounds (the person picks one).
+  canvas: {
+    white: '#FFFFFF',
+    cream: '#F6F0E4',
+    blush: '#F5E1E1',
+    sky: '#E2ECF5',
+    sage: '#E4EADF',
+    butter: '#F8F0CF',
+    ink: '#1C1C1C',
+  },
+  // Pattern lines on a canvas: dark on light colors, light on ink.
+  canvasPattern: {
+    onLight: 'rgba(0, 0, 0, 0.09)',
+    onDark: 'rgba(255, 255, 255, 0.16)',
+  },
   // The one restrained accent: "selected" check on item cards.
   accent: {
     green: '#CDEBD3',
@@ -50,6 +88,34 @@ export type ColorGroup = keyof Colors;
 export const gradients = {
   grayGlass: {
     colors: ['rgba(236, 236, 238, 0.8)', 'rgba(243, 243, 245, 0.8)'],
+    start: { x: 0, y: 0.5 },
+    end: { x: 1, y: 0.5 },
+  },
+  // A barely-there white wash behind the post action rail, so the icons stay
+  // legible over a photo without blocking it.
+  // The bottom-of-screen fade: an eased ramp from clear to near-white, so the
+  // top of it never reads as a line.
+  bottomFade: {
+    colors: [
+      'rgba(255, 255, 255, 0)',
+      'rgba(255, 255, 255, 0.06)',
+      'rgba(255, 255, 255, 0.2)',
+      'rgba(255, 255, 255, 0.42)',
+      'rgba(255, 255, 255, 0.66)',
+      'rgba(255, 255, 255, 0.85)',
+    ],
+    locations: [0, 0.2, 0.4, 0.6, 0.8, 1],
+    start: { x: 0.5, y: 0 },
+    end: { x: 0.5, y: 1 },
+  },
+  // The light that sweeps across a brand's badge.
+  foilShine: {
+    colors: ['rgba(255, 255, 255, 0)', 'rgba(255, 255, 255, 0.55)', 'rgba(255, 255, 255, 0)'],
+    start: { x: 0, y: 0.5 },
+    end: { x: 1, y: 0.5 },
+  },
+  railFade: {
+    colors: ['rgba(255, 255, 255, 0)', 'rgba(255, 255, 255, 0.5)'],
     start: { x: 0, y: 0.5 },
     end: { x: 1, y: 0.5 },
   },
@@ -127,6 +193,14 @@ export const typography = {
     fontWeight: '400',
     letterSpacing: 0,
   },
+  // A touch heavier than satoshiLabel (a name on a profile).
+  satoshiLabelMedium: {
+    fontFamily: 'Satoshi-Medium',
+    fontSize: 14,
+    lineHeight: 18.2,
+    fontWeight: '400',
+    letterSpacing: 0,
+  },
   // Labels and form rows in the logging flow.
   satoshiLabel: {
     fontFamily: 'Satoshi-Regular',
@@ -135,10 +209,11 @@ export const typography = {
     fontWeight: '400',
     letterSpacing: 0,
   },
+  // Small print — printed labels on archive cards. Never below 12 (app rule).
   ibmMicro: {
     fontFamily: 'Satoshi-Regular',
-    fontSize: 8,
-    lineHeight: 10.4,
+    fontSize: 12,
+    lineHeight: 15.6,
     fontWeight: '400',
     letterSpacing: 0,
   },
@@ -200,6 +275,13 @@ export const shadows = {
     shadowOpacity: 0.08,
     shadowRadius: 8,
   },
+  // Event tickets: a soft lift off the page, like card stock.
+  ticket: {
+    shadowColor: colors.text.black,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 7,
+  },
   // Home "+" button — a soft lift, lighter than the panel shadow.
   fab: {
     shadowColor: colors.text.black,
@@ -217,3 +299,19 @@ export const shadows = {
 
 export type Shadows = typeof shadows;
 export type ShadowToken = keyof Shadows;
+
+// Corner rounding — kept small; the look is mostly square.
+export const radii = {
+  // Feed and profile post tiles.
+  tile: 6,
+} as const;
+
+// Icon sizes — use these, not one-off numbers, so icons match across screens.
+export const iconSizes = {
+  // Beside small text (a ticket's date / time / place).
+  inline: 12,
+  // In a detail row's gray square; RSVP and action buttons.
+  row: 16,
+  // Bars (tab bar, RSVP bar) and header buttons.
+  bar: 20,
+} as const;

@@ -30,6 +30,9 @@ type PostDraft = {
   reorderOutfits: (ids: string[]) => void;
   setBackPhoto: (id: string, uri: string | null) => void;
 
+  // Collection name (optional).
+  title: string;
+  setTitle: (title: string) => void;
   caption: string;
   setCaption: (caption: string) => void;
   tags: string[];
@@ -77,6 +80,7 @@ function nearestDuration(closesAt: string): number {
 // Lives in the create-post stack's layout; discarded when the composer closes.
 export function PostDraftProvider({ children }: PropsWithChildren) {
   const [outfits, setOutfitList] = useState<DraftPostOutfit[]>([]);
+  const [title, setTitle] = useState('');
   const [caption, setCaption] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [showItems, setShowItems] = useState(false);
@@ -107,6 +111,8 @@ export function PostDraftProvider({ children }: PropsWithChildren) {
         setOutfitList((current) =>
           current.map((c) => (c.outfit.id === id ? { ...c, backPhotoUri: uri, backPhotoPath: null } : c)),
         ),
+      title,
+      setTitle,
       caption,
       setCaption,
       tags,
@@ -133,6 +139,7 @@ export function PostDraftProvider({ children }: PropsWithChildren) {
         setOutfitList(
           post.outfits.map((po) => ({ outfit: po.outfit, backPhotoUri: po.backPhotoUrl, backPhotoPath: po.backPhotoPath })),
         );
+        setTitle(post.title ?? '');
         setCaption(post.caption);
         setTags(post.hashtags);
         setShowItems(post.showItems);
@@ -155,7 +162,7 @@ export function PostDraftProvider({ children }: PropsWithChildren) {
         finished.current = true;
       },
     }),
-    [outfits, caption, tags, showItems, allowRemix, poll, pollLocked, visibility, showPrices, editingPostId],
+    [outfits, title, caption, tags, showItems, allowRemix, poll, pollLocked, visibility, showPrices, editingPostId],
   );
 
   return <PostDraftContext.Provider value={value}>{children}</PostDraftContext.Provider>;

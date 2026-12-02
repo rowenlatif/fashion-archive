@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { CalendarDayCell, type CalendarDayCellProps } from '@/components/calendar-day-cell';
 import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
-import { spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
@@ -66,6 +66,9 @@ const styles = StyleSheet.create({
   weekdays: {
     flexDirection: 'row',
     paddingVertical: spacing.xs,
+    marginBottom: spacing.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.stroke.gray200,
   },
   weekday: {
     flex: 1,

@@ -18,6 +18,9 @@ export function isItemCategory(value: unknown): value is ItemCategory {
 
 export type ImageSourceKind = 'upload' | 'camera' | 'link';
 
+// Who sees a piece, outfit, post or board besides you.
+export type Visibility = 'public' | 'followers' | 'private';
+
 export type ClothingItem = {
   id: string;
   title: string;
@@ -27,8 +30,15 @@ export type ClothingItem = {
   // Optional price paid, in dollars.
   price: number | null;
   imageUrl: string;
+  // Storage path of the image shown (cutout if there is one) — set when read
+  // from the archive; generated cards keep it to re-sign later.
+  imagePath?: string;
   // Phase 2 (background-removed variant) — unused in Phase 1.
   cutoutImageUrl: string | null;
+  // Who sees it on your profile's Closet (private until you choose).
+  visibility?: Visibility;
+  // Brands: where the piece is sold.
+  productUrl?: string | null;
 };
 
 // Where a piece was dragged to in the editor, relative to its default spot —
@@ -39,10 +49,36 @@ export type PieceOffset = { x: number; y: number };
 // pieces on a blank canvas (photoUrl is then a snapshot of the arrangement).
 export type OutfitKind = 'model' | 'freeform';
 
+// Freeform canvas dressing: a background color and pattern, stickers, and an
+// optional strip showing the outfit's colors.
+export type CanvasPattern = 'none' | 'grid' | 'dots' | 'lines';
+export type CanvasColor = 'white' | 'cream' | 'blush' | 'sky' | 'sage' | 'butter' | 'ink';
+export type StickerKind =
+  | 'heart'
+  | 'star'
+  | 'sparkle'
+  | 'flower'
+  | 'smile'
+  | 'ootd'
+  | 'new-in'
+  | 'obsessed'
+  | 'xo'
+  | 'vintage';
+// x / y: the sticker's center, as fractions of the canvas width / height.
+export type CanvasSticker = { id: string; kind: StickerKind; x: number; y: number };
+export type CanvasStyle = {
+  color: CanvasColor;
+  pattern: CanvasPattern;
+  stickers: CanvasSticker[];
+  showPalette: boolean;
+};
+
 export type OutfitLayout = {
   // Freeform only: the canvas's width / height when arranged.
   canvasAspect?: number;
   offsets: Record<string, PieceOffset>;
+  // Freeform only: background, stickers, palette.
+  canvas?: CanvasStyle;
 };
 
 export type Outfit = {
@@ -50,10 +86,13 @@ export type Outfit = {
   title: string | null;
   wornDate: string; // ISO date (YYYY-MM-DD)
   photoUrl: string;
+  // Storage path behind photoUrl (see ClothingItem.imagePath).
+  photoPath?: string;
   tags: string[];
   items: ClothingItem[];
   kind: OutfitKind;
   layout: OutfitLayout | null;
   // Phase 2 (AI-generated composite) — unused in Phase 1.
   compositeImageUrl: string | null;
+  visibility?: Visibility;
 };

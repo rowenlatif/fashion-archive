@@ -15,6 +15,7 @@ import { Text } from '@/components/text';
 import { EVENT_TYPES } from '@/data/event-types';
 import { useOutfitDraft, type DraftPhoto } from '@/data/outfit-draft';
 import { formatOutfitDate, useCreateOutfit, useOutfits, useUpdateOutfit } from '@/data/outfits';
+import { VISIBILITY_LABELS, VISIBILITY_OPTIONS } from '@/data/visibility';
 import { useGoBack } from '@/hooks/use-go-back';
 import { toIsoDate } from '@/lib/dates';
 import { errorMessage } from '@/lib/error-message';
@@ -44,6 +45,7 @@ export default function OutfitDetailsScreen() {
   const collageRef = useRef<View>(null);
   const [occasionOpen, setOccasionOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
+  const [visibilityOpen, setVisibilityOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const freeform = draft.kind === 'freeform';
@@ -67,7 +69,8 @@ export default function OutfitDetailsScreen() {
       title: draft.title.trim(),
       tagId: draft.tagId,
       itemIds: draft.items.map((item) => item.id),
-      layout: { offsets: draft.pieceOffsets, ...(freeform ? { canvasAspect } : {}) },
+      layout: { offsets: draft.pieceOffsets, ...(freeform ? { canvasAspect, canvas: draft.canvas } : {}) },
+      visibility: draft.visibility,
     };
     try {
       const snapshot = freeform ? await snapshotCollage() : null;
@@ -104,6 +107,7 @@ export default function OutfitDetailsScreen() {
             freeform
             items={draft.items}
             offsets={draft.pieceOffsets}
+            canvas={draft.canvas}
             style={[styles.collage, { aspectRatio: canvasAspect }]}
           />
         ) : (
@@ -141,6 +145,24 @@ export default function OutfitDetailsScreen() {
             expanded={dateOpen}
             onPress={() => setDateOpen(true)}
           />
+          <FlowSelectField
+            icon="eye"
+            placeholder="Who sees it"
+            value={VISIBILITY_LABELS[draft.visibility]}
+            expanded={visibilityOpen}
+            onPress={() => setVisibilityOpen((open) => !open)}>
+            {VISIBILITY_OPTIONS.map((option) => (
+              <Chip
+                key={option}
+                label={VISIBILITY_LABELS[option]}
+                selected={draft.visibility === option}
+                onPress={() => {
+                  draft.setVisibility(option);
+                  setVisibilityOpen(false);
+                }}
+              />
+            ))}
+          </FlowSelectField>
         </View>
         {error && (
           <Text variant="caption" color="gray" style={styles.error}>
@@ -175,7 +197,12 @@ export default function OutfitDetailsScreen() {
           date={formatOutfitDate(toIsoDate(draft.date))}
           pieces={draft.items.map((item) => item.title)}
           colors={[...new Set(draft.items.map((item) => item.color))]}
-          onDone={() => {
+          onPostToFeed={() => {
+            // Close the logging flow, then start a post with the new outfit.
+            router.dismissTo('/');
+            router.push({ pathname: '/create-post', params: { outfit: posted.id } });
+          }}
+          onClose={() => {
             // Close the whole logging flow, then open the new outfit.
             router.dismissTo('/');
             router.push(`/outfit/${posted.id}`);

@@ -8,7 +8,13 @@ import { ActionSheet, runAfterSheetCloses } from '@/components/action-sheet';
 import { Button } from '@/components/button';
 import { FlowHeader } from '@/components/flow-header';
 import { ItemDetailsSheet } from '@/components/item-details-sheet';
-import { EMPTY_ITEM_FORM, isItemFormComplete, parsePrice, type ItemFormValues } from '@/components/item-form';
+import {
+  EMPTY_ITEM_FORM,
+  isItemFormComplete,
+  parsePrice,
+  parseProductUrl,
+  type ItemFormValues,
+} from '@/components/item-form';
 import { ItemRow } from '@/components/item-row';
 import { SearchBar } from '@/components/search-bar';
 import { OptionTiles, SheetTitle } from '@/components/source-options';
@@ -149,6 +155,8 @@ export default function CatalogItemScreen() {
           title: item.values.title.trim(),
           brand: item.values.brand.trim(),
           price: parsePrice(item.values.price),
+          visibility: item.values.visibility,
+          productUrl: parseProductUrl(item.values.productUrl),
           color: item.values.color!,
           category: item.category,
           image: { kind: item.imageKind, uri: item.imageUri },

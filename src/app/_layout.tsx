@@ -22,6 +22,7 @@ export default function TabLayout() {
     ReenieBeanie_400Regular,
     'Satoshi-Regular': require('../../assets/fonts/Satoshi-Regular.otf'),
     'Satoshi-Bold': require('../../assets/fonts/Satoshi-Bold.otf'),
+    'Satoshi-Medium': require('../../assets/fonts/Satoshi-Medium.otf'),
   });
   const { session, isLoading: sessionLoading } = useSession();
 
@@ -38,7 +39,10 @@ export default function TabLayout() {
           {session ? (
             // Tabs (Library/Feed/Search/Events/Profile) live in the (tabs) group; screens
             // pushed from here (log-outfit, outfit/[id], …) cover the tab bar.
-            <Stack screenOptions={{ headerShown: false }} />
+            <Stack screenOptions={{ headerShown: false }}>
+              {/* A piece's tag rises over a blur of the screen it came from. */}
+              <Stack.Screen name="item/[id]" options={{ presentation: 'transparentModal', animation: 'fade' }} />
+            </Stack>
           ) : (
             <LoginScreen />
           )}

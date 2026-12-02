@@ -42,7 +42,7 @@ export function ItemRow({ item, selected = false, onPress, showDivider, onEdit, 
             <Text variant="mono">
               {[item.brand, item.price !== null ? `$${item.price % 1 === 0 ? item.price : item.price.toFixed(2)}` : null]
                 .filter(Boolean)
-                .join(' · ')}
+                .join('   ')}
             </Text>
           ) : null}
           <ColorDot color={item.color} />

@@ -83,7 +83,9 @@ export function GlassTabBar({ children, style, ...rest }: TabListProps) {
   );
 }
 
-function Track({ children }: { children: ReactNode }) {
+// The bar's glass: Liquid Glass where available, a light blur otherwise.
+// Also used for other bottom bars (an event's RSVP bar).
+export function Track({ children }: { children: ReactNode }) {
   return hasLiquidGlass ? (
     <GlassView glassEffectStyle="regular" style={styles.track}>
       {children}

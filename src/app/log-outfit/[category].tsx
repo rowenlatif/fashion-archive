@@ -8,6 +8,7 @@ import { FlowHeader } from '@/components/flow-header';
 import { ItemDetailsSheet } from '@/components/item-details-sheet';
 import {
   EMPTY_ITEM_FORM,
+  parseProductUrl,
   formatPriceInput,
   isItemFormComplete,
   parsePrice,
@@ -19,6 +20,7 @@ import { SourceSheet } from '@/components/source-sheet';
 import { Text } from '@/components/text';
 import { useCreateItem, useDeleteItem, useItems, useUpdateItem } from '@/data/items';
 import { useOutfitDraft } from '@/data/outfit-draft';
+import { DEFAULT_CLOSET_VISIBILITY } from '@/data/visibility';
 import { useGoBack } from '@/hooks/use-go-back';
 import { useImagePicker } from '@/hooks/use-image-picker';
 import { errorMessage } from '@/lib/error-message';
@@ -93,7 +95,14 @@ function CategoryItemsScreen({ category }: { category: ItemCategory }) {
     setSheet({
       mode: 'edit',
       item,
-      values: { title: item.title, brand: item.brand ?? '', color: item.color, price: formatPriceInput(item.price) },
+      values: {
+        title: item.title,
+        brand: item.brand ?? '',
+        color: item.color,
+        price: formatPriceInput(item.price),
+        visibility: item.visibility ?? DEFAULT_CLOSET_VISIBILITY,
+        productUrl: item.productUrl ?? '',
+      },
     });
   };
 
@@ -117,6 +126,8 @@ function CategoryItemsScreen({ category }: { category: ItemCategory }) {
       title: sheet.values.title.trim(),
       brand: sheet.values.brand.trim(),
       price: parsePrice(sheet.values.price),
+      visibility: sheet.values.visibility,
+      productUrl: parseProductUrl(sheet.values.productUrl),
       color: sheet.values.color!,
       category,
     };

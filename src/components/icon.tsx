@@ -285,6 +285,94 @@ const icons = {
     defaultHeight: 12,
     d: 'M9.4 0.4L11.8 2.8L9.4 5.2M1 6.4V5.2C1 4.56 1.25 3.95 1.7 3.5C2.15 3.05 2.76 2.8 3.4 2.8H11.8M3.4 12.4L1 10L3.4 7.6M11.8 6.4V7.6C11.8 8.24 11.55 8.85 11.1 9.3C10.65 9.75 10.04 10 9.4 10H1',
   },
+  // Events — a ticket stub with a perforated tear line.
+  ticket: {
+    viewBox: '0 0 12.8 12.8',
+    strokeWidth: 0.8,
+    defaultWidth: 12,
+    defaultHeight: 12,
+    d: 'M0.4 3.6C0.4 3.16 0.76 2.8 1.2 2.8H11.6C12.04 2.8 12.4 3.16 12.4 3.6V5.2C11.74 5.2 11.2 5.74 11.2 6.4C11.2 7.06 11.74 7.6 12.4 7.6V9.2C12.4 9.64 12.04 10 11.6 10H1.2C0.76 10 0.4 9.64 0.4 9.2V7.6C1.06 7.6 1.6 7.06 1.6 6.4C1.6 5.74 1.06 5.2 0.4 5.2V3.6ZM8.4 2.8V3.6M8.4 5.6V7.2M8.4 9.2V10',
+  },
+  // A four-point sparkle (brand badge, stickers).
+  sparkle: {
+    viewBox: '0 0 12.8 12.8',
+    strokeWidth: 0.8,
+    defaultWidth: 12,
+    defaultHeight: 12,
+    d: 'M6.4 0.6C6.8 4.2 8.6 6 12.2 6.4C8.6 6.8 6.8 8.6 6.4 12.2C6 8.6 4.2 6.8 0.6 6.4C4.2 6 6 4.2 6.4 0.6Z',
+  },
+  // Opens elsewhere (a website) — an arrow out of the corner.
+  external: {
+    viewBox: '0 0 12.8 12.8',
+    strokeWidth: 0.8,
+    defaultWidth: 12,
+    defaultHeight: 12,
+    d: 'M3.6 9.2L9.2 3.6M4.4 3.6H9.2V8.4',
+  },
+  // Private — a padlock.
+  lock: {
+    viewBox: '0 0 12.8 12.8',
+    strokeWidth: 0.8,
+    defaultWidth: 12,
+    defaultHeight: 12,
+    d: 'M3.2 5.8V4C3.2 2.23 4.63 0.8 6.4 0.8C8.17 0.8 9.6 2.23 9.6 4V5.8M2.6 5.8H10.2C10.75 5.8 11.2 6.25 11.2 6.8V11C11.2 11.55 10.75 12 10.2 12H2.6C2.05 12 1.6 11.55 1.6 11V6.8C1.6 6.25 2.05 5.8 2.6 5.8Z',
+  },
+  // RSVP "Maybe" — a crescent moon.
+  crescent: {
+    viewBox: '0 0 12.8 12.8',
+    strokeWidth: 0.8,
+    defaultWidth: 12,
+    defaultHeight: 12,
+    d: 'M10.6 8.2C9.9 8.6 9.1 8.8 8.2 8.8C5.6 8.8 3.6 6.8 3.6 4.2C3.6 3.3 3.8 2.5 4.2 1.8C2.4 2.6 1.2 4.4 1.2 6.4C1.2 9.2 3.6 11.6 6.4 11.6C8.4 11.6 10.2 10.4 10.6 8.2Z',
+  },
+  // RSVP "Can't go" — a circle with a slash.
+  declined: {
+    viewBox: '0 0 12.8 12.8',
+    strokeWidth: 0.8,
+    defaultWidth: 12,
+    defaultHeight: 12,
+    d: 'M11.6 6.4C11.6 9.27 9.27 11.6 6.4 11.6C3.53 11.6 1.2 9.27 1.2 6.4C1.2 3.53 3.53 1.2 6.4 1.2C9.27 1.2 11.6 3.53 11.6 6.4ZM2.72 10.08L10.08 2.72',
+  },
+  // A place — a map pin.
+  location: {
+    viewBox: '0 0 12.8 12.8',
+    strokeWidth: 0.8,
+    defaultWidth: 12,
+    defaultHeight: 12,
+    d: 'M10.8 5.4C10.8 9 6.4 12.2 6.4 12.2C6.4 12.2 2 9 2 5.4C2 2.97 3.97 1 6.4 1C8.83 1 10.8 2.97 10.8 5.4ZM8 5.4C8 6.28 7.28 7 6.4 7C5.52 7 4.8 6.28 4.8 5.4C4.8 4.52 5.52 3.8 6.4 3.8C7.28 3.8 8 4.52 8 5.4Z',
+  },
+  // Settings — a gear.
+  settings: {
+    viewBox: '0 0 24 24',
+    strokeWidth: 1.4,
+    defaultWidth: 12,
+    defaultHeight: 12,
+    d: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+  },
+  // Verified (brand profiles) — a check in a scalloped seal.
+  verified: {
+    viewBox: '0 0 12.8 12.8',
+    strokeWidth: 0.8,
+    defaultWidth: 12,
+    defaultHeight: 12,
+    d: 'M6.4 0.6L7.9 1.7L9.7 1.6L10.3 3.3L11.8 4.4L11.2 6.1L11.8 7.9L10.3 9L9.7 10.7L7.9 10.6L6.4 11.7L4.9 10.6L3.1 10.7L2.5 9L1 7.9L1.6 6.1L1 4.4L2.5 3.3L3.1 1.6L4.9 1.7L6.4 0.6ZM4.3 6.2L5.7 7.6L8.5 4.8',
+  },
+  // Pinned to a profile — a push pin.
+  pin: {
+    viewBox: '0 0 12.8 12.8',
+    strokeWidth: 0.8,
+    defaultWidth: 12,
+    defaultHeight: 12,
+    d: 'M4.6 0.8H8.2L7.8 4.8L9.8 7.2H3L5 4.8L4.6 0.8ZM6.4 7.2V12',
+  },
+  // Add a person (invite a collaborator).
+  invite: {
+    viewBox: '0 0 12.8 12.8',
+    strokeWidth: 0.8,
+    defaultWidth: 12,
+    defaultHeight: 12,
+    d: 'M8.4 11.6V10.4C8.4 9.08 7.32 8 6 8H2.8C1.48 8 0.4 9.08 0.4 10.4V11.6M10.8 4V7.6M12.6 5.8H9M6.8 3.6C6.8 4.93 5.73 6 4.4 6C3.07 6 2 4.93 2 3.6C2 2.27 3.07 1.2 4.4 1.2C5.73 1.2 6.8 2.27 6.8 3.6Z',
+  },
   // More — three dots.
   more: {
     viewBox: '0 0 12.8 12.8',
@@ -320,9 +408,15 @@ export type IconProps = {
   size?: number;
   color?: IconColor;
   rotation?: 0 | 90 | 180 | 270;
+  // Solid instead of outlined (a hearted post).
+  filled?: boolean;
+  // Line weight relative to the glyph's own (1.6: beside bold text).
+  weight?: number;
+  // A specific theme color instead of a named one (e.g. a ticket's print color).
+  tint?: string;
 };
 
-export function Icon({ name, size, color = 'black', rotation = 0 }: IconProps) {
+export function Icon({ name, size, color = 'black', rotation = 0, filled = false, weight = 1, tint }: IconProps) {
   const glyph = icons[name];
   const width = size ?? glyph.defaultWidth;
   const height = size ? size * (glyph.defaultHeight / glyph.defaultWidth) : glyph.defaultHeight;
@@ -335,9 +429,9 @@ export function Icon({ name, size, color = 'black', rotation = 0 }: IconProps) {
       style={rotation ? { transform: [{ rotate: `${rotation}deg` }] } : undefined}>
       <Path
         d={glyph.d}
-        fill="none"
-        stroke={tintByColor[color]}
-        strokeWidth={glyph.strokeWidth}
+        fill={filled ? (tint ?? tintByColor[color]) : 'none'}
+        stroke={tint ?? tintByColor[color]}
+        strokeWidth={(('strokeWidth' in glyph ? glyph.strokeWidth : 1) as number) * weight}
         strokeLinecap="round"
         strokeLinejoin="round"
       />

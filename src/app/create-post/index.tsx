@@ -12,6 +12,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { Pill } from '@/components/pill';
 import { SortableRow } from '@/components/sortable-row';
 import { Text } from '@/components/text';
+import { useOutfit } from '@/data/outfits';
 import { EMPTY_POLL, usePostDraft } from '@/data/post-draft';
 import {
   MAX_HASHTAGS,
@@ -22,6 +23,7 @@ import {
   POLL_MIN_OPTIONS,
   POLL_OPTION_MAX,
   POLL_PROMPT_MAX,
+  POST_TITLE_MAX,
   useCreatePost,
   usePost,
   useUpdatePost,
@@ -38,9 +40,12 @@ const CARD_PHOTO_HEIGHT = 148;
 const CARD_HEIGHT = CARD_PHOTO_HEIGHT + 30;
 const CARD_GAP = spacing.md;
 const CTA_SPACE = 43 + spacing.lg * 2;
+// Every row icon renders in the same square so the column lines up.
+const ROW_ICON = 16;
 
-// The post composer (Posting Spec), in three sections: words (caption, tags),
-// extras (show items, poll), and who sees it (visibility, prices). One outfit
+// The post composer (Posting Spec), in three sections: words (collection
+// name, caption, tags), extras (show items, remix, poll, prices), and who sees
+// it (visibility). One outfit
 // makes an OOTD, two or more a Collection. Opened with ?edit=<id> it edits
 // that post instead.
 export default function CreatePostScreen() {
@@ -56,7 +61,7 @@ export default function CreatePostScreen() {
   const [error, setError] = useState<string | null>(null);
 
   // Editing: load the post into the draft once.
-  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  const { edit, outfit: startWith } = useLocalSearchParams<{ edit?: string; outfit?: string }>();
   const { data: existing } = usePost(edit);
   const loaded = useRef(false);
   useEffect(() => {
@@ -65,6 +70,16 @@ export default function CreatePostScreen() {
       draft.loadForEdit(existing);
     }
   }, [existing, draft]);
+
+  // Opened with ?outfit=<id> ("Post to feed" after logging): start with it.
+  const { data: startOutfit } = useOutfit(startWith);
+  const started = useRef(false);
+  useEffect(() => {
+    if (startOutfit && !started.current) {
+      started.current = true;
+      draft.setOutfits([startOutfit]);
+    }
+  }, [startOutfit, draft]);
 
   const editing = !!draft.editingPostId;
   const count = draft.outfits.length;
@@ -89,6 +104,7 @@ export default function CreatePostScreen() {
         backPhotoUri: o.backPhotoPath ? null : o.backPhotoUri,
         backPhotoPath: o.backPhotoPath,
       })),
+      title: draft.title,
       caption: draft.caption,
       tags: tagInput.trim() ? [...draft.tags, tagInput] : draft.tags,
       showItems: draft.showItems,
@@ -204,8 +220,19 @@ export default function CreatePostScreen() {
           </ScrollView>
         </View>
 
-        {/* 1 · Caption and tags */}
+        {/* 1 · Name, caption and tags */}
         <View style={styles.section}>
+          {count > 1 && (
+            <TextInput
+              value={draft.title}
+              onChangeText={draft.setTitle}
+              placeholder="Name your collection (optional)"
+              placeholderTextColor={colors.text.gray}
+              maxLength={POST_TITLE_MAX}
+              returnKeyType="done"
+              style={styles.titleInput}
+            />
+          )}
           <TextInput
             value={draft.caption}
             onChangeText={draft.setCaption}
@@ -327,12 +354,13 @@ export default function CreatePostScreen() {
               </View>
             </View>
           )}
+          <ToggleRow icon="price" label="Show prices" value={draft.showPrices} onChange={draft.setShowPrices} />
         </View>
 
         {/* 3 · Who sees it */}
         <View style={[styles.section, styles.lastSection]}>
           <View style={styles.toggleRow}>
-            <Icon name="eye" />
+            <RowIcon name="eye" />
             <Text variant="label" style={styles.toggleLabel}>
               Visibility
             </Text>
@@ -348,7 +376,6 @@ export default function CreatePostScreen() {
               />
             ))}
           </View>
-          <ToggleRow icon="price" label="Show prices" value={draft.showPrices} onChange={draft.setShowPrices} />
         </View>
 
         {error && (
@@ -381,7 +408,7 @@ type ToggleRowProps = {
 function ToggleRow({ icon, label, value, onChange, disabled }: ToggleRowProps) {
   return (
     <View style={styles.toggleRow}>
-      <Icon name={icon} />
+      <RowIcon name={icon} />
       <Text variant="label" style={styles.toggleLabel}>
         {label}
       </Text>
@@ -391,6 +418,14 @@ function ToggleRow({ icon, label, value, onChange, disabled }: ToggleRowProps) {
         disabled={disabled}
         trackColor={{ true: colors.button.black, false: colors.stroke.gray200 }}
       />
+    </View>
+  );
+}
+
+function RowIcon({ name }: { name: IconName }) {
+  return (
+    <View style={styles.rowIcon}>
+      <Icon name={name} size={ROW_ICON} />
     </View>
   );
 }
@@ -422,7 +457,13 @@ const styles = StyleSheet.create({
   },
   // Lines content up with the label text, past the row's icon.
   indented: {
-    paddingLeft: spacing.xl,
+    paddingLeft: ROW_ICON + spacing.md,
+  },
+  rowIcon: {
+    width: ROW_ICON,
+    height: ROW_ICON,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   outfits: {
     gap: CARD_GAP,
@@ -493,7 +534,13 @@ const styles = StyleSheet.create({
     color: colors.text.black,
     textAlignVertical: 'top',
   },
-  // Quiet: just a hairline under the input, chips beneath.
+  titleInput: {
+    ...typography.satoshiLabel,
+    padding: 0,
+    paddingVertical: spacing.xs,
+    color: colors.text.black,
+  },
+  // Quiet: the input, chips beneath; the section's own rule closes it off.
   tagsBox: {
     gap: spacing.sm,
   },
@@ -502,8 +549,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
     paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.stroke.gray200,
   },
   tagInput: {
     ...typography.satoshiLabel,
