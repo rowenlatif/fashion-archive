@@ -217,9 +217,10 @@ const styles = StyleSheet.create({
   },
   stubRotated: {
     position: 'absolute',
-    width: TICKET_H - spacing.lg,
+    // The full ticket height: any narrower and "ADMIT ONE" truncates to "ADMI…".
+    width: TICKET_H,
     height: 18,
-    left: (STUB_W - (TICKET_H - spacing.lg)) / 2,
+    left: (STUB_W - TICKET_H) / 2,
     top: (TICKET_H - 18) / 2,
     alignItems: 'center',
     justifyContent: 'center',

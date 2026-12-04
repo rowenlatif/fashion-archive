@@ -22,6 +22,8 @@ export const colors = {
     dangerSoft: '#F8E1E0',
     // Placeholder tiles (Feed, until real posts exist).
     placeholder: '#D4D4D4',
+    // Behind a piece's photo on its hang tag.
+    lightGray: '#EFEFEF',
   },
   button: {
     black: '#000000',

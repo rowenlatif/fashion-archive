@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
   },
   photo: {
     padding: spacing.lg,
-    backgroundColor: colors.ticket.ink,
+    backgroundColor: colors.background.lightGray,
   },
   fill: {
     width: '100%',
